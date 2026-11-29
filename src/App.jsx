@@ -17,8 +17,9 @@ import { useEnrolments } from './hooks/useEnrolments.js';
 import { useTracks } from './hooks/useCurriculum.js';
 import { api } from './lib/api.js';
 import { hasLocalProgressBeyond, mergeStudy } from './lib/studyMerge.js';
+import { EMPTY_DAY, awardActivity, localDayKey } from './lib/rewards.js';
 import { isPortalPage, pageTitle, portalFor } from './lib/portals.js';
-import { Activity, ArrowRight, Award, Bell, BookOpen, Brain, ChartNoAxesCombined, ClipboardCheck, CloudOff, FileText, Flame, GraduationCap, ListChecks, LogOut, Menu, Plus, ShieldCheck, Sparkles, Target, Users, Video, Zap } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, Award, Bell, BookOpen, Brain, ChartNoAxesCombined, Check, ClipboardCheck, CloudOff, FileText, Flame, GraduationCap, ListChecks, LogOut, Menu, Plus, ShieldCheck, Sparkles, Target, Users, Video, Zap } from 'lucide-react';
 
 const initialActivities = [
   { id: 1, type: 'video', subject: 'Physics', title: 'Newton’s laws of motion', detail: 'Watched 18 of 22 minutes', date: 'Today' },
@@ -123,7 +124,7 @@ function Empty({ title, text, action }) {
   );
 }
 
-function Student({ page, setPage, user, selected, setSelected, subjectClasses, setSubjectClasses, activities, setActivities, completed, setCompleted, rewards, setRewards, goCourse, goSyllabus }) {
+function Student({ page, setPage, user, selected, setSelected, subjectClasses, setSubjectClasses, activities, setActivities, rewards, setRewards, goCourse, goSyllabus }) {
   const today = localDayKey();
   const daily = rewards.daily.date === today ? rewards.daily : { date: today, video: 0, quiz: 0, assignment: 0, test: 0, total: 0 };
   const level = Math.floor(rewards.xp / 250) + 1;
@@ -133,6 +134,9 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
     { name: 'Consistency', icon: Flame, earned: rewards.streak >= 3 },
     { name: 'Learning Hero', icon: Sparkles, earned: rewards.xp >= 500 }
   ];
+  // Only lessons opened from a unit page carry a video id; the demo activity rows
+  // that ship as sample data do not, so they never pose as watch history.
+  const watchedVideos = activities.filter(activity => activity.type === 'video' && activity.videoId);
   const scoredActivities = activities.filter(activity => typeof activity.score === 'number');
   const weakTopics = scoredActivities.filter(activity => activity.score < 75).slice(0, 3);
   const revisionTopics = scoredActivities.filter(activity => activity.score >= 75 && activity.score < 90).slice(0, 3);
@@ -165,21 +169,7 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
     const now = Date.now();
     setActivities([{ id: now, type, title, subject, detail, score, date: 'Just now', createdAt: now }, ...activities]);
     setMessage(title + ' recorded in your activity.');
-    setRewards(prev => {
-      const base = prev.daily.date === today ? prev.daily : { date: today, video: 0, quiz: 0, assignment: 0, test: 0, total: 0 };
-      const xp = { video: 20, quiz: 30, assignment: 50, test: 40 }[type] || 10;
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yKey = localDayKey(yesterday);
-      const streak = prev.lastActive === today ? prev.streak : prev.lastActive === yKey ? prev.streak + 1 : 1;
-      return {
-        ...prev,
-        xp: prev.xp + xp,
-        streak,
-        lastActive: today,
-        daily: { ...base, [type]: base[type] + 1, total: base.total + 1 }
-      };
-    });
+    setRewards(prev => awardActivity(prev, type));
   };
 
   // An enrolment made on another page must show up as soon as My learning opens.
@@ -342,13 +332,60 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
     );
   }
 
+  if (page === 'videos') {
+    // Completed lessons are ids; the watch history is the activity feed, which carries
+    // the titles. Both are shown so the total never looks smaller than the list.
+    const watched = watchedVideos;
+    return (
+      <>
+        <button className="link-btn back-btn" onClick={() => setPage('overview')}>
+          <ArrowLeft size={14} /> Back to overview
+        </button>
+        <Heading
+          tag="YOUR WATCHED LESSONS"
+          title="Videos completed"
+          subtitle="Every unit lesson you have opened, newest first."
+        />
+        <div className="stats-grid">
+          <Stat icon={Video} label="Videos completed" value={watched.length} note="Lessons you have opened" />
+          <Stat icon={Flame} label="Day streak" value={rewards.streak} note="Watch one today to keep it" />
+          <Stat icon={Zap} label="XP earned" value={rewards.xp} note="A video lesson earns 20 XP" />
+        </div>
+        <section className="panel">
+          <div className="panel-head">
+            <div><small>WATCH HISTORY</small><h2>Completed videos</h2></div>
+            <small>{watched.length} {watched.length === 1 ? 'video' : 'videos'}</small>
+          </div>
+          {watched.length ? (
+            <div className="video-list">
+              {watched.map(activity => (
+                <div className="video-done" key={activity.id}>
+                  <span className="video-done-check"><Check size={14} /></span>
+                  <div>
+                    <b>{activity.title}</b>
+                    <small>{activity.subject} · {activity.detail}</small>
+                  </div>
+                  <time>{activityWhen(activity)}</time>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="muted">
+              Nothing watched yet. Open a subject’s syllabus, pick a unit and play one of its videos.
+            </p>
+          )}
+        </section>
+      </>
+    );
+  }
+
   if (page === 'progress') {
     return (
       <>
         <Heading tag="YOUR LEARNING INSIGHTS" title="My progress" subtitle="See your video, quiz, assignment and test activity separately." />
         <div className="stats-grid">
-          <Stat icon={Video} label="Videos completed" value={completed.length + '/6'} note="Sample lesson activity" />
-          <Stat icon={ChartNoAxesCombined} label="Overall progress" value={Math.round(completed.length / 6 * 100) + '%'} note="Based on completed videos" />
+          <Stat icon={Video} label="Videos completed" value={watchedVideos.length} note="See what you watched" onClick={() => setPage('videos')} />
+          <Stat icon={ChartNoAxesCombined} label="Overall progress" value={Math.min(100, Math.round(watchedVideos.length / 6 * 100)) + '%'} note="Based on completed videos" />
           <Stat icon={ListChecks} label="Quiz average" value="85%" note="Sample graded attempts" />
           <Stat icon={FileText} label="Assignments" value="7/10" note="3 need attention" />
         </div>
@@ -365,7 +402,7 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
       <Heading tag="STUDENT OVERVIEW" title={'Good morning, ' + firstName(user?.name)} subtitle="Keep your curiosity moving. Every completed lesson is progress." />
       <div className="stats-grid">
         <Stat icon={BookOpen} label="Selected subjects" value={selected.length} note="Open My subjects" onClick={() => setPage('subjects')} />
-        <Stat icon={Video} label="Videos completed" value={completed.length + '/6'} note="Keep your streak going" />
+        <Stat icon={Video} label="Videos completed" value={watchedVideos.length} note="See what you watched" onClick={() => setPage('videos')} />
         <Stat icon={ListChecks} label="Quiz average" value="85%" note="Above your 75% target" />
         <Stat icon={ClipboardCheck} label="Assignments" value="7/10" note="3 submissions remaining" />
       </div>
@@ -442,8 +479,8 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
         <section className="panel">
           <small>THIS WEEK</small>
           <h2>Learning snapshot</h2>
-          <div className="big-number">{Math.round(completed.length / 6 * 100)}%<small>overall demo progress</small></div>
-          <Bar value={completed.length / 6 * 100} />
+          <div className="big-number">{Math.min(100, Math.round(watchedVideos.length / 6 * 100))}%<small>overall demo progress</small></div>
+          <Bar value={Math.min(watchedVideos.length / 6 * 100, 100)} />
           <div className="metric"><span>Quiz average</span><b>85%</b></div>
           <div className="metric"><span>Assignments submitted</span><b>7 of 10</b></div>
           <button className="btn secondary full" onClick={() => setPage('progress')}>View detailed progress <ArrowRight size={14} /></button>
@@ -452,7 +489,6 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
       <section className="panel">
         <div className="panel-head"><h2>Try the demo activities</h2><small>Actions update your sample activity feed.</small></div>
         <div className="actions">
-          <button className="btn secondary" onClick={() => { if (completed.length < 6) { setCompleted([...completed, 'v' + Date.now()]); addActivity('video', 'Introduction to the topic', 'Mathematics', 'Watched and completed', null); } }}><Video size={15} /> Complete a video</button>
           <button className="btn secondary" onClick={() => addActivity('quiz', 'Practice quiz', 'Mathematics', '9 of 10 correct', 90)}><ListChecks size={15} /> Attempt a quiz</button>
           <button className="btn secondary" onClick={() => addActivity('assignment', 'Profile card assignment', 'Web Development', 'Submitted · awaiting review', null)}><FileText size={15} /> Submit assignment</button>
           <button className="btn secondary" onClick={() => addActivity('test', 'Chapter test', 'Physics', 'Completed · 8 of 10', 80)}><ClipboardCheck size={15} /> Take a test</button>
@@ -772,8 +808,16 @@ function Developer({ page, setPage, students, user, goCourse }) {
   );
 }
 
-function localDayKey(date = new Date()) {
-  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+/** "Today" is only true for a day, so a stored watch shows a real date once it ages. */
+function activityWhen(activity) {
+  if (!activity?.createdAt) return activity?.date || '';
+  const day = localDayKey(new Date(activity.createdAt));
+  const today = localDayKey();
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (day === today) return 'Today';
+  if (day === localDayKey(yesterday)) return 'Yesterday';
+  return new Date(activity.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
 function loadSaved(key, fallback) {
@@ -807,20 +851,21 @@ function Portal() {
   // replacing whatever was done in the meantime.
   const studyFailed = useRef(false);
   const studyUserId = useRef(null);
+  // Videos recorded in this session, by id, for the double-click guard above.
+  const watchedKeys = useRef(new Set());
   const [activities, setActivities] = useState(() => loadSaved(savedKey('activities'), initialActivities));
-  const [completed, setCompleted] = useState(() => loadSaved(savedKey('completed'), ['v1', 'v2', 'v3', 'v4']));
   const [rewards, setRewards] = useState(() => loadSaved(savedKey('rewards'), {
     xp: 0,
     streak: 0,
     lastActive: null,
-    daily: { date: localDayKey(), video: 0, quiz: 0, assignment: 0, test: 0, total: 0 }
+    daily: { date: localDayKey(), ...EMPTY_DAY }
   }));
 
   // Everything the account keeps: chosen subjects, class picks and learning progress.
   const studyPayload = () => ({
     selected,
     classes: subjectClasses,
-    progress: { completed, activities, rewards }
+    progress: { activities, rewards }
   });
   // The merge needs the state as it is when the answer arrives, not the render
   // that started the request.
@@ -855,7 +900,6 @@ function Portal() {
           const hasSaved =
             study.selected.length ||
             Object.keys(study.classes).length ||
-            study.completed.length ||
             study.activities.length ||
             study.rewards.xp ||
             study.rewards.streak;
@@ -868,7 +912,6 @@ function Portal() {
           const next = changedLocally ? mergeStudy(study, local) : study;
           setSelected(next.selected);
           setSubjectClasses(next.classes);
-          setCompleted(next.completed);
           setActivities(next.activities);
           setRewards(next.rewards);
           setStudyError(null);
@@ -910,10 +953,9 @@ function Portal() {
     return () => clearTimeout(timer);
     // studyPayload reads these values; it is rebuilt on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studyLoaded, selected, subjectClasses, completed, activities, rewards, token]);
+  }, [studyLoaded, selected, subjectClasses, activities, rewards, token]);
 
   useEffect(() => { localStorage.setItem(savedKey('activities'), JSON.stringify(activities)); }, [activities]);
-  useEffect(() => { localStorage.setItem(savedKey('completed'), JSON.stringify(completed)); }, [completed]);
   useEffect(() => { localStorage.setItem(savedKey('rewards'), JSON.stringify(rewards)); }, [rewards]);
 
   const nav = portalFor(role);
@@ -941,6 +983,40 @@ function Portal() {
   const retryStudy = () => {
     setStudyError(null);
     setStudyAttempt(value => value + 1);
+  };
+
+  // Opening a lesson on a unit page is the completion signal the embed gives us;
+  // it becomes a video activity, which is what "Videos completed" lists.
+  const recordWatchedVideo = video => {
+    if (!video?.title) return;
+    // The video id is the identity: two lessons can share a title, and a rewatch is
+    // not a new completion. The ref catches a second click before React has applied
+    // the first one, so a double click cannot pay out twice.
+    const key = video.id || video.title;
+    const sameVideo = item =>
+      item.type === 'video' && (video.id ? item.videoId === video.id : item.title === video.title);
+    if (watchedKeys.current.has(key) || activities.some(sameVideo)) return;
+    watchedKeys.current.add(key);
+
+    const now = Date.now();
+    setActivities(current => {
+      if (current.some(sameVideo)) return current;
+      return [
+        {
+          id: now,
+          type: 'video',
+          title: video.title,
+          subject: video.subject || 'YouTube lesson',
+          detail: video.unit ? 'Watched in ' + video.unit : 'Watched on YouTube',
+          videoId: video.id || '',
+          date: 'Today',
+          createdAt: now
+        },
+        ...current
+      ];
+    });
+    // A first watch is a video activity like any other: same XP, same streak rule.
+    setRewards(prev => awardActivity(prev, 'video'));
   };
 
   const logout = () => {
@@ -1007,6 +1083,7 @@ function Portal() {
               trackId={segments[2]}
               subjectId={segments[3]}
               unitIndex={Number(segments[5])}
+              onWatch={recordWatchedVideo}
               onBack={() => navigate(`/${role}/syllabus/${segments[2]}/${segments[3]}`)}
             />
           ) : isSyllabus ? (
@@ -1029,8 +1106,6 @@ function Portal() {
               setSubjectClasses={setSubjectClasses}
               activities={activities}
               setActivities={setActivities}
-              completed={completed}
-              setCompleted={setCompleted}
               rewards={rewards}
               setRewards={setRewards}
               goCourse={goCourse}

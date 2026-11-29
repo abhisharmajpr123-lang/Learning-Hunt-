@@ -12,7 +12,6 @@ export function hasLocalProgressBeyond(serverStudy, localPayload) {
 
   return (
     (localProgress.rewards?.xp || 0) > (savedRewards.xp || 0) ||
-    (localProgress.completed || []).length > (saved.completed || []).length ||
     (localProgress.activities || []).length > (saved.activities || []).length
   );
 }
@@ -27,7 +26,6 @@ export function mergeStudy(serverStudy, localPayload) {
   const saved = serverStudy || {};
   const local = localPayload || {};
   const savedProgress = {
-    completed: saved.completed || [],
     activities: saved.activities || [],
     rewards: saved.rewards || {}
   };
@@ -48,7 +46,6 @@ export function mergeStudy(serverStudy, localPayload) {
   return {
     selected: unique([...(saved.selected || []), ...(local.selected || [])]),
     classes: { ...(saved.classes || {}), ...(local.classes || {}) },
-    completed: unique([...(savedProgress.completed || []), ...(localProgress.completed || [])]),
     activities: activities.slice(0, 100),
     rewards: {
       xp: Math.max(savedRewards.xp || 0, localRewards.xp || 0),

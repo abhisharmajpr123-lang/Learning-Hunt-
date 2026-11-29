@@ -11,7 +11,6 @@ const userSchema = new mongoose.Schema({
   study: {
     selected: { type: [String], default: [] },
     classes: { type: mongoose.Schema.Types.Mixed, default: {} },
-    completed: { type: [String], default: [] },
     activities: { type: [{ type: mongoose.Schema.Types.Mixed }], default: [] },
     rewards: {
       xp: { type: Number, default: 0 },

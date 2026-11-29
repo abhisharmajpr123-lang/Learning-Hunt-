@@ -64,7 +64,6 @@ test('a new account starts with an empty study setup and no progress', async () 
   assert.equal(status, 200);
   assert.deepEqual(body.study.selected, []);
   assert.deepEqual(body.study.classes, {});
-  assert.deepEqual(body.study.completed, []);
   assert.deepEqual(body.study.activities, []);
   assert.equal(body.study.rewards.xp, 0);
   assert.equal(body.study.rewards.streak, 0);
@@ -77,10 +76,11 @@ test('subjects, class picks and progress all come back on the next visit', async
     type: 'video',
     title: 'Newton’s laws of motion',
     subject: 'Physics',
-    detail: 'Watched 18 of 22 minutes',
+    detail: 'Watched in Unit III · Natural Phenomena',
     date: 'Today',
     score: null,
-    createdAt: 1730000000000
+    createdAt: 1730000000000,
+    videoId: 'dQw4w9WgXcQ'
   };
   const saved = await call('PUT', '/api/study', {
     token: studentToken,
@@ -88,7 +88,6 @@ test('subjects, class picks and progress all come back on the next visit', async
       selected: [SUBJECT_A, SUBJECT_B],
       classes: { [SUBJECT_A]: { trackId: 'class-11', label: 'Class 11' } },
       progress: {
-        completed: ['v1', 'v2'],
         activities: [activity],
         rewards: {
           xp: 120,
@@ -100,13 +99,11 @@ test('subjects, class picks and progress all come back on the next visit', async
     }
   });
   assert.equal(saved.status, 200);
-  assert.deepEqual(saved.body.study.completed, ['v1', 'v2']);
   assert.equal(saved.body.study.rewards.xp, 120);
 
   const reloaded = await call('GET', '/api/study', { token: studentToken });
   assert.deepEqual(reloaded.body.study.selected, [SUBJECT_A, SUBJECT_B]);
   assert.deepEqual(reloaded.body.study.classes[SUBJECT_A], { trackId: 'class-11', label: 'Class 11' });
-  assert.deepEqual(reloaded.body.study.completed, ['v1', 'v2']);
   assert.deepEqual(reloaded.body.study.activities, [activity]);
   assert.deepEqual(reloaded.body.study.rewards, {
     xp: 120,
@@ -120,7 +117,6 @@ test('one student cannot see another student’s study setup or progress', async
   const other = await call('GET', '/api/study', { token: otherToken });
   assert.equal(other.status, 200);
   assert.deepEqual(other.body.study.selected, []);
-  assert.deepEqual(other.body.study.completed, []);
   assert.equal(other.body.study.rewards.xp, 0);
 });
 
@@ -135,7 +131,6 @@ test('junk ids, malformed picks and impossible counters are dropped', async () =
         [SUBJECT_A]: { trackId: 'class-11' }
       },
       progress: {
-        completed: ['v1', 'v1', '', 7, 'x'.repeat(41)],
         activities: [
           { id: 2, type: 'quiz', title: 'Quadratic equations', subject: 'Mathematics', detail: '8 of 10 correct', date: 'Yesterday', score: 80 },
           { id: 3, type: 'unknown', title: 'Nope' },
@@ -154,7 +149,6 @@ test('junk ids, malformed picks and impossible counters are dropped', async () =
   assert.equal(response.status, 200);
   assert.deepEqual(response.body.study.selected, [SUBJECT_A]);
   assert.deepEqual(response.body.study.classes, { [SUBJECT_B]: { trackId: 'class-9', label: 'Class 9' } });
-  assert.deepEqual(response.body.study.completed, ['v1']);
   assert.deepEqual(response.body.study.activities, [
     { id: 2, type: 'quiz', title: 'Quadratic equations', subject: 'Mathematics', detail: '8 of 10 correct', date: 'Yesterday', score: 80, createdAt: 0 }
   ]);

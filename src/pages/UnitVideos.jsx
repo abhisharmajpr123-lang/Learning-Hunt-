@@ -45,7 +45,7 @@ function SkeletonCards() {
 }
 
 /** YouTube lessons for one unit of a CBSE syllabus. */
-export default function UnitVideos({ trackId, subjectId, unitIndex, onBack }) {
+export default function UnitVideos({ trackId, subjectId, unitIndex, onBack, onWatch }) {
   const unitState = useUnit(trackId, subjectId, unitIndex);
   // Both requests start together: the header is local data, the videos are not.
   const { status, error, reload, videos, searchUrl } = useUnitVideos(trackId, subjectId, unitIndex);
@@ -55,6 +55,8 @@ export default function UnitVideos({ trackId, subjectId, unitIndex, onBack }) {
 
   const play = video => {
     setActive(video);
+    // Playing a lesson is the only completion signal the embed gives us.
+    onWatch?.({ id: video.id, title: video.title, subject: subject?.name, unit: unit?.title });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

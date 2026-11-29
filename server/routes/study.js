@@ -10,7 +10,6 @@ const OBJECT_ID = /^[a-f0-9]{24}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ACTIVITY_TYPES = new Set(['video', 'quiz', 'assignment', 'test']);
 const MAX_SELECTED = 60;
-const MAX_COMPLETED = 500;
 const MAX_ACTIVITIES = 100;
 
 const text = (value, max) => (typeof value === 'string' ? value.slice(0, max) : '');
@@ -34,18 +33,14 @@ function cleanSelection(body = {}) {
   return { selected: [...new Set(selected)].slice(0, MAX_SELECTED), classes };
 }
 
-/** Keep completed lesson ids, the recent activity feed and the XP/streak counters. */
+/** Keep the recent activity feed and the XP/streak counters. */
 function cleanProgress(body = {}) {
   const progress = object(body.progress);
-
-  const completed = Array.isArray(progress.completed)
-    ? progress.completed.filter(id => typeof id === 'string' && id.trim() && id.length <= 40)
-    : [];
 
   const activities = Array.isArray(progress.activities)
     ? progress.activities.flatMap(item => {
         if (!item || typeof item !== 'object' || !ACTIVITY_TYPES.has(item.type)) return [];
-        return [{
+        const row = {
           id: Number.isFinite(item.id) ? item.id : text(item.id, 40),
           type: item.type,
           title: text(item.title, 120),
@@ -54,7 +49,12 @@ function cleanProgress(body = {}) {
           date: text(item.date, 40),
           score: Number.isFinite(item.score) ? count(item.score, 100) : null,
           createdAt: count(item.createdAt, 1e15)
-        }];
+        };
+        // Only a lesson opened from a unit page carries a video id, and that is what
+        // tells a real watch apart from a demo activity row.
+        const videoId = text(item.videoId, 32);
+        if (videoId) row.videoId = videoId;
+        return [row];
       })
     : [];
 
@@ -62,7 +62,6 @@ function cleanProgress(body = {}) {
   const daily = object(rewards.daily);
 
   return {
-    completed: [...new Set(completed)].slice(0, MAX_COMPLETED),
     activities: activities.slice(0, MAX_ACTIVITIES),
     rewards: {
       xp: count(rewards.xp, 1e6),

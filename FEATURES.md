@@ -78,11 +78,21 @@
 - [x] `GET /api/curriculum/:trackId/:subjectId/units/:unitIndex/videos` searches YouTube for the unit's first, middle and last chapters, interleaves and de-duplicates the results and returns at most 12
 - [x] `server/lib/youtube.js` reads the public results page without an API key, with a six-hour cache, shared in-flight queries, a four-request limit, a timeout, one retry and no negative caching
 - [x] Skeleton cards while videos load, inline playback with Close and Watch on YouTube, and a YouTube search link when nothing is found
-- [x] `GET`/`PUT /api/study` keep the chosen subjects, class picks, completed lessons, activity feed, XP, streak and daily counters on the account; ids, dates, types and counters are validated and clamped
+- [x] `GET`/`PUT /api/study` keep the chosen subjects, class picks, activity feed, XP, streak and daily counters on the account; ids, dates, types and counters are validated and clamped
 - [x] Saving stays paused until the account's study has loaded, the load is retried three times, and a later success merges progress made in the meantime instead of replacing it
 - [x] A warning with a retry button appears when progress cannot be loaded, so saving is never silently paused
 - [x] Greetings read the signed-in account's name
 - [x] 24 new tests since Day 10 (unit videos, study profile, merge helpers); `npm test` → 72 passing
+
+### Day 13 — Watch history and one reward rule
+- [x] `Videos completed` on the overview and My progress opens a watch-history page at `/{role}/videos`, listing every unit lesson opened with its subject, unit and date
+- [x] A lesson is recorded once, by YouTube video id, when it is played on a unit page; a rewatch adds nothing and same-titled lessons stay separate
+- [x] Watch rows persist through `PUT /api/study` with their `videoId`, so the history survives reloads and sign-out; sample activity rows are never shown as watched
+- [x] A first watch earns its 20 XP, streak day and daily mission
+- [x] XP, streak and daily-mission rules live in `src/lib/rewards.js` and are shared by real watches and the demo activity buttons
+- [x] The demo "Complete a video" button and the unused completed-lessons list are removed from the client, the merge helpers and the study API
+- [x] History dates read Today / Yesterday / a real date rather than a stored label
+- [x] `npm test` → 72 passing
 
 ### Core product features
 - [x] Real signup and login against the API, with role-aware portal routing
@@ -117,6 +127,6 @@
 - Add tests for authentication, enrolment, progress and grading
 
 ## Current implementation note
-Subjects, courses, course enrolment and the CBSE catalogue are live: the portals read the catalogue from the API, a student can enrol in a CBSE subject or a published course and see it under My learning, and the developer screen writes subjects back. A student's chosen subjects, class picks, completed lessons, activity feed and XP/streak now live on the account via `GET`/`PUT /api/study`, with the browser cache only as a per-account offline copy that is merged, never blindly restored, and a visible warning when that load fails. Unit pages pull YouTube lessons for the unit's chapters without an API key.
+Subjects, courses, course enrolment and the CBSE catalogue are live: the portals read the catalogue from the API, a student can enrol in a CBSE subject or a published course and see it under My learning, and the developer screen writes subjects back. A student's chosen subjects, class picks, activity feed and XP/streak now live on the account via `GET`/`PUT /api/study`, with the browser cache only as a per-account offline copy that is merged, never blindly restored, and a visible warning when that load fails. Unit pages pull YouTube lessons for the unit's chapters without an API key.
 
 What is still demo data: the counters are calculated in the browser and only stored by the server (no server-side lesson playback tracking), teacher and developer tables are still fixed sample rows, and quizzes have no automatic grading or certificates yet.

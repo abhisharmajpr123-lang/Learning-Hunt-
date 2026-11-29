@@ -70,7 +70,7 @@ npm run preview
 - API: subject CRUD at `/api/subjects` and nested course CRUD at `/api/courses` and `/api/subjects/:subjectId/courses`, all behind `requireAuth`, with owning-teacher-or-developer checks on create, update and delete
 - Student enrolment: `POST`/`DELETE /api/courses/:courseId/enroll` and `GET /api/enrollments/mine`, student-only and backed by a unique `student + course` index
 - Search, filtering and pagination on the subject and course list endpoints, with page metadata (`total`, `page`, `limit`, `totalPages`)
-- Account study: `GET`/`PUT /api/study` keeps the chosen subjects, class picks, completed lessons, activity feed, XP, streak and daily counters on the user record, with every field validated and clamped server-side
+- Account study: `GET`/`PUT /api/study` keeps the chosen subjects, class picks, activity feed (including the video id of every lesson watched), XP, streak and daily counters on the user record, with every field validated and clamped server-side
 - Unit videos: `GET /api/curriculum/:trackId/:subjectId/units/:unitIndex` (local metadata) and `.../videos` (three YouTube searches merged into at most 12 videos, cached for six hours)
 - Testing: `node --test` with `mongodb-memory-server`
 
@@ -162,9 +162,19 @@ The portal shows whatever MongoDB contains, so an empty database shows empty sta
 - [x] `GET /api/curriculum/:trackId/:subjectId/units/:unitIndex/videos` searches the unit's first, middle and last chapters in parallel, interleaves the three lists so no chapter fills the grid, de-duplicates by video id and caps the answer at 12
 - [x] `server/lib/youtube.js` needs no API key: it reads the public results page, caches a chapter's videos for six hours, shares duplicate in-flight queries, runs four searches at a time, times out after six seconds and retries once; empty answers are not cached, so "Try again" really retries
 - [x] Videos play inline with Close and Watch on YouTube links; a failed or empty answer falls back to a YouTube search link instead of a blank page
-- [x] `GET`/`PUT /api/study` store the chosen subjects, class picks, completed lessons, activity feed, XP, streak and daily counters on the account, so signing out and back in — or restarting the API — no longer resets progress
+- [x] `GET`/`PUT /api/study` store the chosen subjects, class picks, activity feed, XP, streak and daily counters on the account, so signing out and back in — or restarting the API — no longer resets progress
 - [x] Saving waits until the account's study has loaded and a failed load is retried three times, so defaults can never overwrite an account's real progress
-- [x] A load that succeeds after a failure, or a browser cache that is ahead, is merged rather than replaced: union of subjects, completed lessons and activities, the higher counters, the later day
+- [x] A load that succeeds after a failure, or a browser cache that is ahead, is merged rather than replaced: union of subjects and activities, the higher counters, the later day
 - [x] A visible warning with a **Try again** button says saving is paused when the account's progress cannot be loaded
 - [x] The student and teacher greetings use the signed-in account's name instead of a hardcoded one
 - [x] 24 new tests since Day 10, including unit-video, study-profile and merge suites; `npm test` → 72 passing
+
+## Day 13 — Watch history and one reward rule
+- [x] The `Videos completed` stat on the overview and My progress opens `/{role}/videos`: every unit lesson the student has opened, newest first, with its subject, unit and date
+- [x] Playing a lesson on a unit page records it once, by YouTube video id, so a rewatch adds nothing and two lessons with the same title stay separate
+- [x] Watch rows keep their `videoId` through `PUT /api/study`, so the history survives reloads and sign-out; only rows with an id count, so the sample activity rows are never listed as watched lessons
+- [x] A first watch earns the 20 XP, streak day and daily mission the reward panel promises
+- [x] XP, streak and daily-mission maths live in one module (`src/lib/rewards.js`) shared by real watches and the demo activity buttons
+- [x] The demo "Complete a video" button is gone, and the completed-lessons list it fed was removed from the client, the merge helpers and the study API
+- [x] History dates read Today / Yesterday / a real date, instead of a stored string that never ages
+- [x] `npm test` → 72 passing
