@@ -48,7 +48,7 @@ Signing in needs both processes running: the API on port 4000 and the frontend o
 npm test
 ```
 
-Runs 48 tests: signup/login validation, JWT and `requireRole` unit tests, search/pagination helper tests, an integration test that exercises signup → login → protected `/me` → tampered/missing token → rate limiting (failed attempts only) against the real Express app, a second integration test covering the subject CRUD endpoints (401s, ownership 403s, validation 400s, duplicate 409s and 404s), a third covering nested courses, sections and lessons (numbering, empty states, ownership, search, filters and pagination), and a fourth covering course enrolment (student-only access, duplicate and unpublished `409`s, per-student lists and unenrolling) against an in-memory MongoDB.
+Runs 72 tests against the real Express app and an in-memory MongoDB: signup/login validation, JWT and `requireRole` unit tests, search/pagination helper tests, the auth flow (signup → login → protected `/me` → tampered/missing token → rate limiting on failed attempts only), subject CRUD (401s, ownership 403s, validation 400s, duplicate 409s, 404s), nested courses, sections and lessons (numbering, empty states, ownership, search, filters, pagination), course enrolment (student-only access, duplicate and unpublished `409`s, per-student lists, unenrolling), the CBSE catalogue and subject enrolment, the study profile (`GET`/`PUT /api/study` clamping, per-account isolation, 401s), the unit videos route (with a stubbed YouTube fetch: the unit header needs no network, chapter searches merge, the second visit is cached, a failure still answers and is not cached, 404/401s) and the merge helpers that keep progress made while saving was paused.
 
 `npm test` and `npm run build` also run on every push and pull request through GitHub Actions ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
@@ -70,6 +70,8 @@ npm run preview
 - API: subject CRUD at `/api/subjects` and nested course CRUD at `/api/courses` and `/api/subjects/:subjectId/courses`, all behind `requireAuth`, with owning-teacher-or-developer checks on create, update and delete
 - Student enrolment: `POST`/`DELETE /api/courses/:courseId/enroll` and `GET /api/enrollments/mine`, student-only and backed by a unique `student + course` index
 - Search, filtering and pagination on the subject and course list endpoints, with page metadata (`total`, `page`, `limit`, `totalPages`)
+- Account study: `GET`/`PUT /api/study` keeps the chosen subjects, class picks, completed lessons, activity feed, XP, streak and daily counters on the user record, with every field validated and clamped server-side
+- Unit videos: `GET /api/curriculum/:trackId/:subjectId/units/:unitIndex` (local metadata) and `.../videos` (three YouTube searches merged into at most 12 videos, cached for six hours)
 - Testing: `node --test` with `mongodb-memory-server`
 
 ## Role responsibilities
@@ -153,3 +155,16 @@ The portal shows whatever MongoDB contains, so an empty database shows empty sta
 - [x] `My learning` page in the student portal, with loading, empty and error states
 - [x] Enrol / Leave control on the course outline screen; enrolment state is read from the server on every visit
 - [x] 5 new integration tests; `npm test` → 48 passing
+
+## Day 12 — Unit videos, account progress and a sync warning
+- [x] Clicking a unit on the syllabus page opens `/{role}/syllabus/:trackId/:subjectId/unit/:index`; the unit heading is a real button ("Watch videos"), not a nested heading
+- [x] `GET /api/curriculum/:trackId/:subjectId/units/:unitIndex` answers the unit and its chapters from local curriculum data, so the page paints before YouTube is asked anything
+- [x] `GET /api/curriculum/:trackId/:subjectId/units/:unitIndex/videos` searches the unit's first, middle and last chapters in parallel, interleaves the three lists so no chapter fills the grid, de-duplicates by video id and caps the answer at 12
+- [x] `server/lib/youtube.js` needs no API key: it reads the public results page, caches a chapter's videos for six hours, shares duplicate in-flight queries, runs four searches at a time, times out after six seconds and retries once; empty answers are not cached, so "Try again" really retries
+- [x] Videos play inline with Close and Watch on YouTube links; a failed or empty answer falls back to a YouTube search link instead of a blank page
+- [x] `GET`/`PUT /api/study` store the chosen subjects, class picks, completed lessons, activity feed, XP, streak and daily counters on the account, so signing out and back in — or restarting the API — no longer resets progress
+- [x] Saving waits until the account's study has loaded and a failed load is retried three times, so defaults can never overwrite an account's real progress
+- [x] A load that succeeds after a failure, or a browser cache that is ahead, is merged rather than replaced: union of subjects, completed lessons and activities, the higher counters, the later day
+- [x] A visible warning with a **Try again** button says saving is paused when the account's progress cannot be loaded
+- [x] The student and teacher greetings use the signed-in account's name instead of a hardcoded one
+- [x] 24 new tests since Day 10, including unit-video, study-profile and merge suites; `npm test` → 72 passing

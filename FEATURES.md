@@ -72,17 +72,29 @@
 - [x] Enrol / leave control on the course outline screen; enrolment state comes from the server, not localStorage
 - [x] 5 integration tests covering roles, duplicates, unpublished courses, per-student lists and unenrolling
 
+### Day 12 — Unit videos, account progress and a sync warning
+- [x] A unit heading on the syllabus page opens its own page at `/{role}/syllabus/:trackId/:subjectId/unit/:index`
+- [x] The unit page shows the unit title, its class/subject and every chapter as chips, painted from local curriculum data so it never waits on YouTube
+- [x] `GET /api/curriculum/:trackId/:subjectId/units/:unitIndex/videos` searches YouTube for the unit's first, middle and last chapters, interleaves and de-duplicates the results and returns at most 12
+- [x] `server/lib/youtube.js` reads the public results page without an API key, with a six-hour cache, shared in-flight queries, a four-request limit, a timeout, one retry and no negative caching
+- [x] Skeleton cards while videos load, inline playback with Close and Watch on YouTube, and a YouTube search link when nothing is found
+- [x] `GET`/`PUT /api/study` keep the chosen subjects, class picks, completed lessons, activity feed, XP, streak and daily counters on the account; ids, dates, types and counters are validated and clamped
+- [x] Saving stays paused until the account's study has loaded, the load is retried three times, and a later success merges progress made in the meantime instead of replacing it
+- [x] A warning with a retry button appears when progress cannot be loaded, so saving is never silently paused
+- [x] Greetings read the signed-in account's name
+- [x] 24 new tests since Day 10 (unit videos, study profile, merge helpers); `npm test` → 72 passing
+
 ### Core product features
 - [x] Real signup and login against the API, with role-aware portal routing
 - [x] Student subject selection and discovery over the live catalogue
 - [x] Paginated subject list with search and filters, and a course outline screen in every portal
-- [x] Sample learning activity feed and progress breakdown
+- [x] Learning activity feed and progress breakdown, stored on the account through `/api/study`
 - [x] Teacher assessment workspace and learner progress view (demo)
 - [x] Developer subject catalogue and user/report views (demo)
 - [x] Real registration and secure authentication
 - [ ] Server-side role-based authorization
 - [x] MongoDB persistence for users, subjects, courses and course enrolments
-- [ ] Subject interest selection still lives in localStorage beside server-side enrolment
+- [x] Subject interest selection saved on the account, with the per-account localStorage copy only as an offline cache
 - [x] Teacher course/lesson authoring through the API (no media upload yet)
 - [x] Student course enrolment
 - [ ] Lesson playback tracking and server-calculated course progress
@@ -105,4 +117,6 @@
 - Add tests for authentication, enrolment, progress and grading
 
 ## Current implementation note
-Subjects, courses and course enrolment are live: the portals read the catalogue from the API, a student can enrol in a published course and see it under My learning, and the developer screen writes subjects back. What is still fictional is learner evidence — activity, quiz scores and progress bars are React/localStorage demo data. Lesson progress, subject authoring screens and moving the subject interest selection server-side are the remaining steps.
+Subjects, courses, course enrolment and the CBSE catalogue are live: the portals read the catalogue from the API, a student can enrol in a CBSE subject or a published course and see it under My learning, and the developer screen writes subjects back. A student's chosen subjects, class picks, completed lessons, activity feed and XP/streak now live on the account via `GET`/`PUT /api/study`, with the browser cache only as a per-account offline copy that is merged, never blindly restored, and a visible warning when that load fails. Unit pages pull YouTube lessons for the unit's chapters without an API key.
+
+What is still demo data: the counters are calculated in the browser and only stored by the server (no server-side lesson playback tracking), teacher and developer tables are still fixed sample rows, and quizzes have no automatic grading or certificates yet.
