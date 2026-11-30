@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '../lib/api.js';
+import { api, SESSION_EXPIRED } from '../lib/api.js';
 
 const TOKEN_KEY = 'learnhunt-token';
 const AuthContext = createContext(null);
@@ -54,6 +54,19 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
+  }, []);
+
+  // A token that expires mid-session answers 401 on the next request; end the session
+  // once so the app returns to sign-in instead of leaving pages on an auth error.
+  useEffect(() => {
+    const endSession = () => {
+      writeToken(null);
+      setToken(null);
+      setUser(null);
+      setStatus('signed-out');
+    };
+    window.addEventListener(SESSION_EXPIRED, endSession);
+    return () => window.removeEventListener(SESSION_EXPIRED, endSession);
   }, []);
 
   const startSession = useCallback(payload => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, BookOpen, Clock, ExternalLink, Play, Video, X } from 'lucide-react';
 import { SubjectIcon } from '../components/SubjectIcon.jsx';
 import { styleFor } from '../lib/catalogue.js';
+import { chapterFor } from '../lib/chapter.js';
 import { useUnit, useUnitVideos } from '../hooks/useCurriculum.js';
 
 function VideoCard({ video, onPlay }) {
@@ -56,7 +57,13 @@ export default function UnitVideos({ trackId, subjectId, unitIndex, onBack, onWa
   const play = video => {
     setActive(video);
     // Playing a lesson is the only completion signal the embed gives us.
-    onWatch?.({ id: video.id, title: video.title, subject: subject?.name, unit: unit?.title });
+    onWatch?.({
+      id: video.id,
+      title: video.title,
+      subject: subject?.name,
+      unit: unit?.title,
+      chapter: chapterFor(video.title, unit?.chapters)
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

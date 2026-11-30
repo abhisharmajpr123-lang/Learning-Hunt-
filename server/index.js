@@ -9,6 +9,8 @@ import { courseRouter, subjectCourseRouter } from './routes/courses.js';
 import { courseEnrollmentRouter, enrollmentRouter } from './routes/enrollments.js';
 import curriculumRouter from './routes/curriculum.js';
 import studyRouter from './routes/study.js';
+import quizRouter from './routes/quizzes.js';
+import assignmentRouter from './routes/assignments.js';
 import { getJwtSecret } from './utils/token.js';
 import { ensureEnrollmentIndexes } from './db/indexes.js';
 
@@ -42,6 +44,8 @@ app.use('/api/courses', courseRouter);
 app.use('/api/enrollments', enrollmentRouter);
 app.use('/api/curriculum', curriculumRouter);
 app.use('/api/study', studyRouter);
+app.use('/api/quizzes', quizRouter);
+app.use('/api/assignments', assignmentRouter);
 app.use((req, res) =>
   res.status(404).json({ success: false, message: `Route ${req.method} ${req.originalUrl} not found.` })
 );

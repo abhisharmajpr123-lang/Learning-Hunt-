@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
+import { prewarmChapter } from '../lib/chapterPack.js';
 
 // Mounted at /api/study — the signed-in student's chosen subjects, class picks and
 // learning progress, stored on the account so they survive signing out and back in.
@@ -54,6 +55,9 @@ function cleanProgress(body = {}) {
         // tells a real watch apart from a demo activity row.
         const videoId = text(item.videoId, 32);
         if (videoId) row.videoId = videoId;
+        // The chapter a lesson covered, so its quiz stays about that chapter.
+        const chapter = text(item.chapter, 120);
+        if (chapter) row.chapter = chapter;
         return [row];
       })
     : [];
@@ -99,7 +103,24 @@ router.get('/', run(async (req, res) => {
 
 router.put('/', run(async (req, res) => {
   const study = cleanStudy(req.body);
-  await User.updateOne({ _id: req.user.id }, { $set: { study } });
+  // The previous copy tells a newly watched video apart from one already counted.
+  const before = await User.findOneAndUpdate(
+    { _id: req.user.id },
+    { $set: { study } },
+    { new: false }
+  )
+    .select('study.progress.activities')
+    .lean();
+
+  const alreadyWatched = new Set(
+    (before?.study?.progress?.activities || []).map(item => item?.videoId).filter(Boolean)
+  );
+  const fresh = study.activities.find(
+    item => item.type === 'video' && item.videoId && item.chapter && !alreadyWatched.has(item.videoId)
+  );
+  // Writing the chapter now means its quiz and assignment open without a spinner.
+  if (fresh) prewarmChapter(fresh.subject, fresh.chapter, fresh.title);
+
   return res.status(200).json({ success: true, message: 'Your study setup is saved.', study });
 }));
 

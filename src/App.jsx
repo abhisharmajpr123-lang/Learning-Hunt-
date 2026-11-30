@@ -19,7 +19,7 @@ import { api } from './lib/api.js';
 import { hasLocalProgressBeyond, mergeStudy } from './lib/studyMerge.js';
 import { EMPTY_DAY, awardActivity, localDayKey } from './lib/rewards.js';
 import { isPortalPage, pageTitle, portalFor } from './lib/portals.js';
-import { Activity, ArrowLeft, ArrowRight, Award, Bell, BookOpen, Brain, ChartNoAxesCombined, Check, ClipboardCheck, CloudOff, FileText, Flame, GraduationCap, ListChecks, LogOut, Menu, Plus, ShieldCheck, Sparkles, Target, Users, Video, Zap } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, Award, Bell, BookOpen, Brain, ChartNoAxesCombined, Check, ClipboardCheck, CloudOff, FileText, Flame, GraduationCap, ListChecks, LogOut, Menu, Plus, ShieldCheck, Sparkles, Target, Upload, Users, Video, Zap } from 'lucide-react';
 
 const initialActivities = [
   { id: 1, type: 'video', subject: 'Physics', title: 'Newton’s laws of motion', detail: 'Watched 18 of 22 minutes', date: 'Today' },
@@ -74,6 +74,282 @@ function ActivityFeed({ items }) {
   );
 }
 
+/** A quiz fetched from the internet: answer one question at a time, then record the score. */
+function QuizBox({ subject, topic, videoTitle, token, onFinish, onClose }) {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState({ status: 'loading', quiz: null, error: null });
+  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState(null);
+  const [right, setRight] = useState(0);
+  const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setState({ status: 'loading', quiz: null, error: null });
+    api
+      .quiz(subject, topic, videoTitle, token)
+      .then(quiz => {
+        if (!active) return;
+        setIndex(0);
+        setPicked(null);
+        setRight(0);
+        setResult(null);
+        setState({ status: 'ready', quiz, error: null });
+      })
+      .catch(error => {
+        if (!active) return;
+        // An expired session is the auth provider's problem; it returns to sign-in.
+        const expired = error.status === 401;
+        setState({
+          status: 'error',
+          quiz: null,
+          error: expired ? 'Your session expired. Sign in again to open this quiz.' : error.message
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [subject, topic, videoTitle, token, attempt]);
+
+  const retry = () => {
+    setResult(null);
+    setIndex(0);
+    setPicked(null);
+    setRight(0);
+    setAttempt(value => value + 1);
+  };
+
+  const quiz = state.quiz;
+  const questions = quiz?.questions || [];
+  const question = questions[index] || null;
+
+  const next = () => {
+    if (picked == null || !question) return;
+    const scored = right + (picked === question.correctIndex ? 1 : 0);
+    if (index + 1 < questions.length) {
+      setRight(scored);
+      setIndex(index + 1);
+      setPicked(null);
+      return;
+    }
+    const total = questions.length;
+    setRight(scored);
+    setResult({ score: scored, total, percent: Math.round((scored / total) * 100) });
+    // The real score becomes a quiz activity, so the average and missions use it.
+    onFinish?.(scored, total);
+  };
+
+  return (
+    <section className="quiz-box">
+      <div className="quiz-box-head">
+        <b>Quiz · {topic}</b>
+        <small>
+          {questions.length
+            ? questions.length + ' questions written for this chapter'
+            : 'Written for this chapter'}
+        </small>
+      </div>
+
+      {state.status === 'loading' && (
+        <p className="muted">
+          Writing questions for this chapter… usually about half a minute the first time.
+          Each attempt gets a fresh set.
+        </p>
+      )}
+
+      {state.status === 'error' && (
+        <p className="error-notice">
+          {state.error} <button type="button" className="link-btn" onClick={retry}>Try again</button>
+        </p>
+      )}
+
+      {result ? (
+        <div className="quiz-result">
+          <b>{result.score} of {result.total} correct · {result.percent}%</b>
+          <small>Saved to your quiz attempts in {subject}.</small>
+          <div className="quiz-result-actions">
+            <button type="button" className="btn secondary" onClick={retry}>Take it again</button>
+            <button type="button" className="link-btn" onClick={onClose}>Close quiz</button>
+          </div>
+        </div>
+      ) : question ? (
+        <>
+          <small className="quiz-progress">
+            Question {index + 1} of {questions.length}
+          </small>
+          <p className="quiz-question">{question.question}</p>
+          <div className="quiz-options">
+            {question.answers.map((answer, optionIndex) => {
+              const correct = picked != null && optionIndex === question.correctIndex;
+              const wrong = picked === optionIndex && picked !== question.correctIndex;
+              return (
+                <button
+                  type="button"
+                  key={optionIndex}
+                  className={'quiz-option' + (correct ? ' correct' : '') + (wrong ? ' wrong' : '')}
+                  onClick={() => picked == null && setPicked(optionIndex)}
+                  disabled={picked != null}
+                >
+                  {answer}
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" className="btn primary" disabled={picked == null} onClick={next}>
+            {index + 1 < questions.length ? 'Next question' : 'See result'}
+          </button>
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * The chapter a watched lesson covers: the chapter recorded with the watch, or, for rows
+ * saved before chapters were recorded, the lesson's own title. Never the unit heading.
+ */
+function lessonTopic(activity) {
+  return String(activity?.chapter || '').trim() || activity?.title || 'This lesson';
+}
+
+/** The assignment written for one watched chapter, with its upload and its marks. */
+function AssignmentBox({ subject, topic, videoTitle, token, onMarked, onClose }) {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState({ status: 'loading', brief: null, error: null });
+  const [submission, setSubmission] = useState(null);
+  const [answer, setAnswer] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setState({ status: 'loading', brief: null, error: null });
+    // The brief and any earlier marks open together; a missing submission is not an error.
+    Promise.all([
+      api.assignment(subject, topic, videoTitle, token),
+      api.assignmentSubmission(subject, topic, token).catch(() => ({ submission: null }))
+    ])
+      .then(([brief, previous]) => {
+        if (!active) return;
+        setSubmission(previous?.submission || null);
+        setState({ status: 'ready', brief, error: null });
+      })
+      .catch(error => {
+        if (!active) return;
+        const expired = error.status === 401;
+        setState({
+          status: 'error',
+          brief: null,
+          error: expired ? 'Your session expired. Sign in again to open this brief.' : error.message
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [subject, topic, videoTitle, token, attempt]);
+
+  const brief = state.brief;
+
+  const submit = async event => {
+    event.preventDefault();
+    if (answer.trim().length < 20) {
+      setSendError('Write at least a sentence or two so your answer can be marked.');
+      return;
+    }
+    setSending(true);
+    setSendError(null);
+    try {
+      const result = await api.submitAssignment(
+        { subject, topic, lessonTitle: videoTitle || '', answer: answer.trim() },
+        token
+      );
+      setSubmission(result.submission);
+      onMarked?.(result.submission);
+    } catch (error) {
+      setSendError(
+        error.status === 401 ? 'Your session expired. Sign in again to submit.' : error.message
+      );
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section className="quiz-box assignment-box">
+      <div className="quiz-box-head">
+        <b>Assignment · {topic}</b>
+        <small>Written for this chapter</small>
+      </div>
+      {videoTitle && <small className="assignment-lesson">Lesson: {videoTitle}</small>}
+
+      {state.status === 'loading' && (
+        <p className="muted">
+          Writing the reading and task for this chapter… usually about half a minute the
+          first time.
+        </p>
+      )}
+
+      {state.status === 'error' && (
+        <p className="error-notice">
+          {state.error}{' '}
+          <button type="button" className="link-btn" onClick={() => setAttempt(value => value + 1)}>
+            Try again
+          </button>
+        </p>
+      )}
+
+      {brief && (
+        <>
+          <p className="quiz-question assignment-task">{brief.task}</p>
+          <div className="assignment-reading">
+            <b>{brief.title}</b>
+            <p>{brief.reading}</p>
+          </div>
+
+          {submission ? (
+            <div className="quiz-result">
+              <b>{submission.marks} of {submission.outOf} marks</b>
+              <small>{submission.feedback}</small>
+              <div className="quiz-result-actions">
+                <button type="button" className="btn secondary" onClick={() => setSubmission(null)}>
+                  Submit another answer
+                </button>
+                <button type="button" className="link-btn" onClick={onClose}>
+                  Close assignment
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <form className="submit-form" onSubmit={submit}>
+                <label>
+                  Your answer
+                  <textarea
+                    rows={4}
+                    maxLength={5000}
+                    value={answer}
+                    onChange={event => setAnswer(event.target.value)}
+                    placeholder="Explain the reading in your own words. This is what is marked."
+                  />
+                </label>
+                {sendError && <p className="error-notice">{sendError}</p>}
+                <button type="submit" className="btn primary" disabled={sending}>
+                  <Upload size={14} /> {sending ? 'Marking your answer…' : 'Submit & get marks'}
+                </button>
+              </form>
+              <div className="quiz-result-actions">
+                <button type="button" className="link-btn" onClick={onClose}>
+                  Close assignment
+                </button>
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 function Table({ students }) {
   return (
     <div className="table-scroll">
@@ -124,7 +400,7 @@ function Empty({ title, text, action }) {
   );
 }
 
-function Student({ page, setPage, user, selected, setSelected, subjectClasses, setSubjectClasses, activities, setActivities, rewards, setRewards, goCourse, goSyllabus }) {
+function Student({ page, setPage, user, token, selected, setSelected, subjectClasses, setSubjectClasses, activities, setActivities, rewards, setRewards, goCourse, goSyllabus }) {
   const today = localDayKey();
   const daily = rewards.daily.date === today ? rewards.daily : { date: today, video: 0, quiz: 0, assignment: 0, test: 0, total: 0 };
   const level = Math.floor(rewards.xp / 250) + 1;
@@ -137,12 +413,47 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
   // Only lessons opened from a unit page carry a video id; the demo activity rows
   // that ship as sample data do not, so they never pose as watch history.
   const watchedVideos = activities.filter(activity => activity.type === 'video' && activity.videoId);
+  // Quizzes and assignments group under the subjects whose lessons were watched, so the
+  // overview cards open the work that explains their numbers.
+  const watchedSubjectNames = [...new Set(watchedVideos.map(activity => activity.subject).filter(Boolean))];
+  const watchedGroups = watchedSubjectNames.map(name => {
+    const videos = watchedVideos.filter(activity => activity.subject === name);
+    const quizzes = activities.filter(activity => activity.type === 'quiz' && activity.subject === name);
+    const submitted = activities.filter(
+      activity => activity.type === 'assignment' && activity.subject === name
+    );
+    return {
+      name,
+      videos,
+      quizzes,
+      submitted,
+      open: videos.filter(lesson => !submitted.some(item => item.videoId === lesson.videoId))
+    };
+  });
+  const assignmentsSubmitted = watchedGroups.reduce((sum, group) => sum + group.submitted.length, 0);
+  const assignmentsOpen = watchedGroups.reduce((sum, group) => sum + group.open.length, 0);
+  const gradedQuizzes = watchedGroups
+    .flatMap(group => group.quizzes)
+    .filter(activity => typeof activity.score === 'number');
+  const quizAverage = gradedQuizzes.length
+    ? Math.round(gradedQuizzes.reduce((sum, activity) => sum + activity.score, 0) / gradedQuizzes.length)
+    : null;
+  const quizCount = watchedGroups.reduce((sum, group) => sum + group.quizzes.length, 0);
   const scoredActivities = activities.filter(activity => typeof activity.score === 'number');
   const weakTopics = scoredActivities.filter(activity => activity.score < 75).slice(0, 3);
   const revisionTopics = scoredActivities.filter(activity => activity.score >= 75 && activity.score < 90).slice(0, 3);
   const masteredTopics = scoredActivities.filter(activity => activity.score >= 90).slice(0, 3);
 
   const [message, setMessage] = useState('');
+  // Which watched subject has an internet quiz open on the Quizzes page, and which
+  // lesson has an assignment brief open on the Assignments page.
+  const [quizFor, setQuizFor] = useState(null);
+  const [assignmentFor, setAssignmentFor] = useState(null);
+
+  useEffect(() => {
+    if (page !== 'quizzes') setQuizFor(null);
+    if (page !== 'assignments') setAssignmentFor(null);
+  }, [page]);
   // Remember which card was opened so returning from a syllabus page keeps its class.
   const [browseSubjectId, setBrowseSubjectId] = useState(() => loadSaved('learnhunt-browse-subject', null));
   const [browseChange, setBrowseChange] = useState(false);
@@ -165,12 +476,39 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
   const toggleSubject = id =>
     setSelected(chosen => (chosen.includes(id) ? chosen.filter(item => item !== id) : [...chosen, id]));
 
-  const addActivity = (type, title, subject, detail, score) => {
+  const addActivity = (type, title, subject, detail, score, videoId) => {
     const now = Date.now();
-    setActivities([{ id: now, type, title, subject, detail, score, date: 'Just now', createdAt: now }, ...activities]);
+    setActivities([
+      { id: now, type, title, subject, detail, score, ...(videoId ? { videoId } : {}), date: 'Just now', createdAt: now },
+      ...activities
+    ]);
     setMessage(title + ' recorded in your activity.');
     setRewards(prev => awardActivity(prev, type));
   };
+
+  // A marked assignment keeps the lesson's video id and its real marks, so the row
+  // shows as submitted for that lesson and the progress charts count earned work.
+  const recordSubmission = (subject, lesson, submission) =>
+    addActivity(
+      'assignment',
+      'Assignment · ' + lessonTopic(lesson),
+      subject,
+      'Marked ' + submission.marks + '/' + submission.outOf,
+      Math.round((submission.marks / submission.outOf) * 100),
+      lesson.videoId
+    );
+
+  // A finished internet quiz keeps its real score and the lesson it belongs to, so the
+  // quiz average is earned data and the attempt stays tied to the watched video.
+  const recordQuiz = (subject, lesson, score, total) =>
+    addActivity(
+      'quiz',
+      'Quiz · ' + lessonTopic(lesson),
+      subject,
+      score + ' of ' + total + ' correct',
+      Math.round((score / total) * 100),
+      lesson.videoId
+    );
 
   // An enrolment made on another page must show up as soon as My learning opens.
   useEffect(() => {
@@ -379,6 +717,191 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
     );
   }
 
+  if (page === 'quizzes') {
+    return (
+      <>
+        <button className="link-btn back-btn" onClick={() => setPage('overview')}>
+          <ArrowLeft size={14} /> Back to overview
+        </button>
+        <Heading
+          tag="YOUR QUIZ PRACTICE"
+          title="Quizzes"
+          subtitle="One quiz for every lesson you have watched. Its questions are written for that chapter on the internet, and your score is saved as a quiz attempt."
+        />
+        <div className="stats-grid">
+          <Stat
+            icon={ListChecks}
+            label="Quiz average"
+            value={quizAverage != null ? quizAverage + '%' : '—'}
+            note={
+              gradedQuizzes.length
+                ? 'Across ' + gradedQuizzes.length + ' graded ' + (gradedQuizzes.length === 1 ? 'attempt' : 'attempts')
+                : 'No graded attempt yet'
+            }
+          />
+          <Stat icon={BookOpen} label="Subjects covered" value={watchedGroups.length} note="From your watched lessons" />
+          <Stat icon={Brain} label="Quizzes attempted" value={quizCount} note="In those subjects" />
+        </div>
+        {watchedGroups.map(group => {
+          const open = group.videos.find(lesson => lesson.id === quizFor);
+          return (
+          <section className="panel" key={group.name}>
+            <div className="panel-head">
+              <div><small>QUIZZES</small><h2>{group.name}</h2></div>
+              <small>
+                {group.videos.length} {group.videos.length === 1 ? 'lesson' : 'lessons'} watched ·{' '}
+                {group.quizzes.length} {group.quizzes.length === 1 ? 'quiz' : 'quizzes'}
+              </small>
+            </div>
+            <div className="video-list">
+              {group.videos.map(lesson => {
+                const attempts = group.quizzes.filter(quiz => quiz.videoId === lesson.videoId);
+                const best = attempts.reduce(
+                  (top, quiz) => (typeof quiz.score === 'number' && quiz.score > top ? quiz.score : top),
+                  0
+                );
+                return (
+                  <div className="video-done" key={lesson.id}>
+                    <span className="video-done-check quiz"><ListChecks size={14} /></span>
+                    <div>
+                      <b>{lessonTopic(lesson)}</b>
+                      <small>
+                        {lesson.title} ·{' '}
+                        {attempts.length
+                          ? attempts.length + ' attempt' + (attempts.length === 1 ? '' : 's') + ' · best ' + best + '%'
+                          : 'no attempt yet'}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      onClick={() => setQuizFor(quizFor === lesson.id ? null : lesson.id)}
+                    >
+                      {quizFor === lesson.id ? 'Close quiz' : 'Start quiz'}
+                    </button>
+                    <time>{activityWhen(lesson)}</time>
+                  </div>
+                );
+              })}
+            </div>
+            {open && (
+              <QuizBox
+                key={open.id}
+                subject={group.name}
+                topic={lessonTopic(open)}
+                videoTitle={open.title}
+                token={token}
+                onClose={() => setQuizFor(null)}
+                onFinish={(score, total) => recordQuiz(group.name, open, score, total)}
+              />
+            )}
+          </section>
+          );
+        })}
+        {!watchedGroups.length && (
+          <div className="empty">
+            <ListChecks />
+            <h3>No quiz subjects yet</h3>
+            <p>Open a subject’s syllabus, pick a unit and watch a lesson. Its quizzes appear here.</p>
+            <button className="btn primary" onClick={() => setPage('subjects')}>Open my subjects</button>
+          </div>
+        )}
+        <p className="muted quiz-source">
+          Quiz questions are written for each chapter by an AI model through{' '}
+          <a href="https://pollinations.ai/" target="_blank" rel="noreferrer">Pollinations</a>, then
+          saved so the same chapter reuses them.
+        </p>
+      </>
+    );
+  }
+
+  if (page === 'assignments') {
+    return (
+      <>
+        <button className="link-btn back-btn" onClick={() => setPage('overview')}>
+          <ArrowLeft size={14} /> Back to overview
+        </button>
+        <Heading
+          tag="YOUR ASSIGNMENTS"
+          title="Assignments"
+          subtitle="One assignment for each lesson you have watched, written for that chapter. Submit your answer to have it marked out of 10."
+        />
+        <div className="stats-grid">
+          <Stat icon={FileText} label="Submitted" value={assignmentsSubmitted} note="In your watched subjects" />
+          <Stat icon={BookOpen} label="Subjects covered" value={watchedGroups.length} note="From your watched lessons" />
+          <Stat icon={ClipboardCheck} label="Waiting to submit" value={assignmentsOpen} note="Open a brief to start" />
+        </div>
+        {watchedGroups.map(group => {
+          const open = group.videos.find(lesson => lesson.id === assignmentFor);
+          return (
+            <section className="panel" key={group.name}>
+              <div className="panel-head">
+                <div><small>ASSIGNMENTS</small><h2>{group.name}</h2></div>
+                <small>
+                  {group.videos.length} {group.videos.length === 1 ? 'lesson' : 'lessons'} ·{' '}
+                  {group.submitted.length} submitted
+                </small>
+              </div>
+              <div className="video-list">
+                {group.videos.map(lesson => {
+                  const done = group.submitted.find(item => item.videoId === lesson.videoId);
+                  return (
+                    <div className="video-done" key={lesson.id}>
+                      <span className={'video-done-check' + (done ? '' : ' assignment')}>
+                        <FileText size={14} />
+                      </span>
+                      <div>
+                        <b>{lessonTopic(lesson)}</b>
+                        <small>{lesson.title}</small>
+                      </div>
+                      {done && <strong className="quiz-score">{done.detail}</strong>}
+                      <button
+                        type="button"
+                        className="link-btn"
+                        onClick={() => setAssignmentFor(assignmentFor === lesson.id ? null : lesson.id)}
+                      >
+                        {assignmentFor === lesson.id
+                          ? 'Close brief'
+                          : done
+                            ? 'View marks'
+                            : 'Open brief'}
+                      </button>
+                      <time>{activityWhen(lesson)}</time>
+                    </div>
+                  );
+                })}
+              </div>
+              {open && (
+                <AssignmentBox
+                  key={open.id}
+                  subject={group.name}
+                  topic={lessonTopic(open)}
+                  videoTitle={open.title}
+                  token={token}
+                  onMarked={submission => recordSubmission(group.name, open, submission)}
+                  onClose={() => setAssignmentFor(null)}
+                />
+              )}
+            </section>
+          );
+        })}
+        {!watchedGroups.length && (
+          <div className="empty">
+            <FileText />
+            <h3>No assignments yet</h3>
+            <p>Open a subject’s syllabus, pick a unit and watch a lesson. Its assignment appears here.</p>
+            <button className="btn primary" onClick={() => setPage('subjects')}>Open my subjects</button>
+          </div>
+        )}
+        <p className="muted quiz-source">
+          Assignments are written for each chapter by an AI model through{' '}
+          <a href="https://pollinations.ai/" target="_blank" rel="noreferrer">Pollinations</a>, then
+          saved so the same chapter reuses them. Marks come from the submitted answer.
+        </p>
+      </>
+    );
+  }
+
   if (page === 'progress') {
     return (
       <>
@@ -386,8 +909,20 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
         <div className="stats-grid">
           <Stat icon={Video} label="Videos completed" value={watchedVideos.length} note="See what you watched" onClick={() => setPage('videos')} />
           <Stat icon={ChartNoAxesCombined} label="Overall progress" value={Math.min(100, Math.round(watchedVideos.length / 6 * 100)) + '%'} note="Based on completed videos" />
-          <Stat icon={ListChecks} label="Quiz average" value="85%" note="Sample graded attempts" />
-          <Stat icon={FileText} label="Assignments" value="7/10" note="3 need attention" />
+          <Stat
+            icon={ListChecks}
+            label="Quiz average"
+            value={quizAverage != null ? quizAverage + '%' : '—'}
+            note={gradedQuizzes.length ? 'See the quizzes you attempted' : 'Watch a lesson to unlock quizzes'}
+            onClick={() => setPage('quizzes')}
+          />
+          <Stat
+            icon={ClipboardCheck}
+            label="Assignments"
+            value={assignmentsSubmitted}
+            note={assignmentsOpen ? assignmentsOpen + ' lesson brief' + (assignmentsOpen === 1 ? '' : 's') + ' to open' : 'Every brief submitted'}
+            onClick={() => setPage('assignments')}
+          />
         </div>
         <section className="panel">
           <h2>Recent learning activity</h2>
@@ -403,8 +938,20 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
       <div className="stats-grid">
         <Stat icon={BookOpen} label="Selected subjects" value={selected.length} note="Open My subjects" onClick={() => setPage('subjects')} />
         <Stat icon={Video} label="Videos completed" value={watchedVideos.length} note="See what you watched" onClick={() => setPage('videos')} />
-        <Stat icon={ListChecks} label="Quiz average" value="85%" note="Above your 75% target" />
-        <Stat icon={ClipboardCheck} label="Assignments" value="7/10" note="3 submissions remaining" />
+        <Stat
+          icon={ListChecks}
+          label="Quiz average"
+          value={quizAverage != null ? quizAverage + '%' : '—'}
+          note={gradedQuizzes.length ? 'See the quizzes you attempted' : 'Watch a lesson to unlock quizzes'}
+          onClick={() => setPage('quizzes')}
+        />
+        <Stat
+          icon={ClipboardCheck}
+          label="Assignments"
+          value={assignmentsSubmitted}
+          note={assignmentsOpen ? assignmentsOpen + ' lesson brief' + (assignmentsOpen === 1 ? '' : 's') + ' to open' : 'Watch a lesson to unlock'}
+          onClick={() => setPage('assignments')}
+        />
       </div>
       <div className="two-col day4-grid">
         <section className="panel rewards-panel">
@@ -481,8 +1028,8 @@ function Student({ page, setPage, user, selected, setSelected, subjectClasses, s
           <h2>Learning snapshot</h2>
           <div className="big-number">{Math.min(100, Math.round(watchedVideos.length / 6 * 100))}%<small>overall demo progress</small></div>
           <Bar value={Math.min(watchedVideos.length / 6 * 100, 100)} />
-          <div className="metric"><span>Quiz average</span><b>85%</b></div>
-          <div className="metric"><span>Assignments submitted</span><b>7 of 10</b></div>
+          <div className="metric"><span>Quiz average</span><b>{quizAverage != null ? quizAverage + '%' : '—'}</b></div>
+          <div className="metric"><span>Assignments submitted</span><b>{assignmentsSubmitted}</b></div>
           <button className="btn secondary full" onClick={() => setPage('progress')}>View detailed progress <ArrowRight size={14} /></button>
         </section>
       </div>
@@ -1007,6 +1554,8 @@ function Portal() {
           type: 'video',
           title: video.title,
           subject: video.subject || 'YouTube lesson',
+          // The chapter is what its quizzes are about, so it is stored with the watch.
+          ...(video.chapter ? { chapter: video.chapter } : {}),
           detail: video.unit ? 'Watched in ' + video.unit : 'Watched on YouTube',
           videoId: video.id || '',
           date: 'Today',
@@ -1100,6 +1649,7 @@ function Portal() {
               page={page}
               setPage={setPage}
               user={user}
+              token={token}
               selected={selected}
               setSelected={setSelected}
               subjectClasses={subjectClasses}
