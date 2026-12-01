@@ -36,7 +36,6 @@ export function portalFor(role) {
 const HIDDEN_PAGES = {
   student: [
     { id: 'classes', label: 'Browse courses' },
-    { id: 'learning', label: 'My learning' },
     { id: 'videos', label: 'Videos completed' },
     { id: 'quizzes', label: 'Quizzes' },
     { id: 'assignments', label: 'Assignments' }

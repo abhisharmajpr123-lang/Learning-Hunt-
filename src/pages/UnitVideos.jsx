@@ -3,6 +3,7 @@ import { ArrowLeft, BookOpen, Clock, ExternalLink, Play, Video, X } from 'lucide
 import { SubjectIcon } from '../components/SubjectIcon.jsx';
 import { styleFor } from '../lib/catalogue.js';
 import { chapterFor } from '../lib/chapter.js';
+import { api } from '../lib/api.js';
 import { useUnit, useUnitVideos } from '../hooks/useCurriculum.js';
 
 function VideoCard({ video, onPlay }) {
@@ -46,7 +47,7 @@ function SkeletonCards() {
 }
 
 /** YouTube lessons for one unit of a CBSE syllabus. */
-export default function UnitVideos({ trackId, subjectId, unitIndex, onBack, onWatch }) {
+export default function UnitVideos({ trackId, subjectId, unitIndex, onBack, onWatch, token }) {
   const unitState = useUnit(trackId, subjectId, unitIndex);
   // Both requests start together: the header is local data, the videos are not.
   const { status, error, reload, videos, searchUrl } = useUnitVideos(trackId, subjectId, unitIndex);
@@ -56,13 +57,22 @@ export default function UnitVideos({ trackId, subjectId, unitIndex, onBack, onWa
 
   const play = video => {
     setActive(video);
+    const chapter = chapterFor(video.title, unit?.chapters);
+    // Opening a lesson starts writing its chapter's quiz and assignment straight away,
+    // so both are ready by the time the lesson ends instead of being written then.
+    api
+      .warmChapter(
+        { subject: subject?.name || '', topic: chapter || video.title, video: video.title },
+        token
+      )
+      .catch(() => {});
     // Playing a lesson is the only completion signal the embed gives us.
     onWatch?.({
       id: video.id,
       title: video.title,
       subject: subject?.name,
       unit: unit?.title,
-      chapter: chapterFor(video.title, unit?.chapters)
+      chapter
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

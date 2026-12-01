@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { getQuiz } from '../lib/quiz.js';
+import { prewarmChapter } from '../lib/chapterPack.js';
 
 // Mounted at /api/quizzes — practice questions for the lesson a student watched.
 const router = Router();
@@ -15,6 +16,24 @@ const UNAVAILABLE = {
 };
 
 router.use(requireAuth);
+
+// Opening a lesson starts its chapter's quiz and assignment now, so neither page has to
+// wait for a 25-second model reply later. The answer does not wait for the model.
+router.post('/warm', (req, res) => {
+  const topic = String(req.body?.topic || '').trim();
+  if (!topic) return res.status(400).json(NO_TOPIC);
+
+  prewarmChapter(
+    String(req.body?.subject || ''),
+    topic,
+    String(req.body?.video || '').trim()
+  );
+  res.set('Cache-Control', 'no-store');
+  return res.status(202).json({
+    success: true,
+    message: 'Writing this chapter’s quiz and assignment.'
+  });
+});
 
 router.get('/', (req, res, next) => {
   const topic = String(req.query.topic || '').trim();

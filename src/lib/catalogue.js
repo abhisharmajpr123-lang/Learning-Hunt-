@@ -43,6 +43,20 @@ export function styleFor(subject = {}) {
   return { icon, color };
 }
 
+/**
+ * A CBSE subject has no catalogue id, so it is chosen with a key of its own and saved
+ * in the same chosen-subjects list a catalogue subject id goes in.
+ */
+export function cbseKey(trackId, subjectId) {
+  return `cbse:${trackId}:${subjectId}`;
+}
+
+/** The class and subject inside a CBSE pick, or null for a catalogue subject id. */
+export function parseCbseKey(key) {
+  const match = typeof key === 'string' ? key.match(/^cbse:([a-z0-9-]+):([a-z0-9-]+)$/) : null;
+  return match ? { trackId: match[1], subjectId: match[2] } : null;
+}
+
 export function levelLabel(level) {
   if (!level) return 'Beginner';
   return level.charAt(0).toUpperCase() + level.slice(1);

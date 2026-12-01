@@ -65,8 +65,7 @@ test('the curriculum requires a bearer token', async () => {
   const attempts = [
     await call('GET', '/api/curriculum'),
     await call('GET', '/api/curriculum/class-9'),
-    await call('GET', '/api/curriculum/class-9/mathematics'),
-    await call('POST', '/api/curriculum/class-9/mathematics/enrol')
+    await call('GET', '/api/curriculum/class-9/mathematics')
   ];
 
   for (const attempt of attempts) {
@@ -106,47 +105,35 @@ test('the catalogue lists classes 9-12, JEE and NEET from the CBSE syllabus', as
   assert.equal(unknown.status, 404);
 });
 
-test('a student enrols in a CBSE subject once and it lands in My learning', async () => {
-  const enrolled = await call('POST', '/api/curriculum/class-9/mathematics/enrol', { token: studentToken });
-  assert.equal(enrolled.status, 201);
-  assert.equal(enrolled.body.enrollment.kind, 'subject');
-  assert.equal(enrolled.body.enrollment.subject.id, 'mathematics');
-  assert.equal(enrolled.body.enrollment.subject.name, 'Mathematics');
-  assert.equal(enrolled.body.enrollment.subject.trackLabel, 'Class 9');
-  assert.match(enrolled.body.message, /Class 9/);
+test('classes 11-12 carry the Science, Commerce and Arts stream subjects', async () => {
+  const class11 = await call('GET', '/api/curriculum/class-11', { token: studentToken });
+  assert.equal(class11.status, 200);
 
-  const duplicate = await call('POST', '/api/curriculum/class-9/mathematics/enrol', { token: studentToken });
-  assert.equal(duplicate.status, 409);
-  assert.match(duplicate.body.message, /already enrolled/);
+  const streamOf = id => class11.body.track.subjects.find(subject => subject.id === id)?.stream;
+  assert.equal(streamOf('physics'), 'Science');
+  assert.equal(streamOf('accountancy'), 'Commerce');
+  assert.equal(streamOf('business-studies'), 'Commerce');
+  assert.equal(streamOf('history'), 'Arts');
+  assert.equal(streamOf('psychology'), 'Arts');
+  assert.deepEqual(
+    [...new Set(class11.body.track.subjects.map(subject => subject.stream))].sort(),
+    ['Arts', 'Commerce', 'Science']
+  );
+  // Every subject is a real chapter list, not an empty placeholder.
+  for (const subject of class11.body.track.subjects) {
+    assert.ok(subject.unitCount > 0, `${subject.name} should have units`);
+    assert.ok(subject.chapterCount > 0, `${subject.name} should have chapters`);
+  }
 
-  const mine = await call('GET', '/api/enrollments/mine', { token: studentToken });
-  assert.equal(mine.status, 200);
-  assert.equal(mine.body.total, 1);
-  assert.equal(mine.body.enrollments[0].kind, 'subject');
-  assert.equal(mine.body.enrollments[0].subject.trackId, 'class-9');
+  const accountancy = await call('GET', '/api/curriculum/class-12/accountancy', {
+    token: studentToken
+  });
+  assert.equal(accountancy.status, 200);
+  assert.equal(accountancy.body.subject.category, 'Commerce');
+  assert.match(accountancy.body.units.map(unit => unit.title).join('|'), /Partnership/);
 
-  const other = await call('GET', '/api/enrollments/mine', { token: otherStudentToken });
-  assert.equal(other.body.total, 0);
+  // Classes 9-10 are not streamed.
+  const class9 = await call('GET', '/api/curriculum/class-9', { token: studentToken });
+  assert.ok(class9.body.track.subjects.every(subject => subject.stream === null));
 });
 
-test('only students enrol, and only in a class the catalogue knows', async () => {
-  const teacherAttempt = await call('POST', '/api/curriculum/class-9/science/enrol', { token: teacherToken });
-  assert.equal(teacherAttempt.status, 403);
-
-  const unknownSubject = await call('POST', '/api/curriculum/class-9/biology/enrol', { token: otherStudentToken });
-  assert.equal(unknownSubject.status, 404);
-
-  const unknownTrack = await call('POST', '/api/curriculum/class-13/mathematics/enrol', { token: otherStudentToken });
-  assert.equal(unknownTrack.status, 404);
-});
-
-test('a student can leave a subject, and leaving twice is a 404', async () => {
-  const left = await call('DELETE', '/api/curriculum/class-9/mathematics/enrol', { token: studentToken });
-  assert.equal(left.status, 204);
-
-  const list = await call('GET', '/api/enrollments/mine', { token: studentToken });
-  assert.equal(list.body.total, 0);
-
-  const again = await call('DELETE', '/api/curriculum/class-9/mathematics/enrol', { token: studentToken });
-  assert.equal(again.status, 404);
-});

@@ -68,7 +68,7 @@
 - [x] Student-only `POST`/`DELETE /api/courses/:courseId/enroll` and `GET /api/enrollments/mine`
 - [x] Only published courses can be enrolled in; a repeat enrolment is `409` and leaving a course you are not in is `404`
 - [x] `GET /api/enrollments/mine` returns each enrolled course with its subject, level, section and lesson counts and duration
-- [x] `My learning` page in the student portal with loading, empty and error states
+- [x] `My subjects` page in the student portal with loading, empty and error states, showing chosen subjects and enrolled courses together
 - [x] Enrol / leave control on the course outline screen; enrolment state comes from the server, not localStorage
 - [x] 5 integration tests covering roles, duplicates, unpublished courses, per-student lists and unenrolling
 
@@ -127,6 +127,6 @@
 - Add tests for authentication, enrolment, progress and grading
 
 ## Current implementation note
-Subjects, courses, course enrolment and the CBSE catalogue are live: the portals read the catalogue from the API, a student can enrol in a CBSE subject or a published course and see it under My learning, and the developer screen writes subjects back. A student's chosen subjects, class picks, activity feed and XP/streak now live on the account via `GET`/`PUT /api/study`, with the browser cache only as a per-account offline copy that is merged, never blindly restored, and a visible warning when that load fails. Unit pages pull YouTube lessons for the unit's chapters without an API key.
+Subjects, courses, course enrolment and the CBSE catalogue are live: the portals read the catalogue from the API, a student chooses CBSE subjects and catalogue subjects in one place (stored on the account via GET/PUT /api/study) and sees enrolled courses alongside them on My subjects, and the developer screen writes subjects back. A student's chosen subjects, class picks, activity feed and XP/streak now live on the account via `GET`/`PUT /api/study`, with the browser cache only as a per-account offline copy that is merged, never blindly restored, and a visible warning when that load fails. Unit pages pull YouTube lessons for the unit's chapters without an API key.
 
 What is still demo data: the counters are calculated in the browser and only stored by the server (no server-side lesson playback tracking), teacher and developer tables are still fixed sample rows, and quizzes have no automatic grading or certificates yet.

@@ -86,11 +86,6 @@ export const api = {
     request(`/api/curriculum/${trackId}/${subjectId}/units/${unitIndex}`, { token }),
   unitVideos: (trackId, subjectId, unitIndex, token) =>
     request(`/api/curriculum/${trackId}/${subjectId}/units/${unitIndex}/videos`, { token }),
-  enrolSubject: (trackId, subjectId, token) =>
-    request(`/api/curriculum/${trackId}/${subjectId}/enrol`, { method: 'POST', token }),
-  unenrolSubject: (trackId, subjectId, token) =>
-    request(`/api/curriculum/${trackId}/${subjectId}/enrol`, { method: 'DELETE', token }),
-
   // Questions written for one watched chapter, fetched from the internet by the server.
   // The video title is a hint: it names the chapter when the watch row does not.
   quiz: (subject, topic, videoTitle, token) =>
@@ -100,6 +95,11 @@ export const api = {
       )}&video=${encodeURIComponent(videoTitle || '')}`,
       { token }
     ),
+
+  // Start writing a chapter's quiz and assignment when its video opens, so the pages
+  // that need them later do not wait for the model.
+  warmChapter: (body, token) =>
+    request('/api/quizzes/warm', { method: 'POST', body, token }),
 
   // A reading and task written for one watched chapter.
   assignment: (subject, topic, videoTitle, token) =>

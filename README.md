@@ -48,7 +48,7 @@ Signing in needs both processes running: the API on port 4000 and the frontend o
 npm test
 ```
 
-Runs 72 tests against the real Express app and an in-memory MongoDB: signup/login validation, JWT and `requireRole` unit tests, search/pagination helper tests, the auth flow (signup → login → protected `/me` → tampered/missing token → rate limiting on failed attempts only), subject CRUD (401s, ownership 403s, validation 400s, duplicate 409s, 404s), nested courses, sections and lessons (numbering, empty states, ownership, search, filters, pagination), course enrolment (student-only access, duplicate and unpublished `409`s, per-student lists, unenrolling), the CBSE catalogue and subject enrolment, the study profile (`GET`/`PUT /api/study` clamping, per-account isolation, 401s), the unit videos route (with a stubbed YouTube fetch: the unit header needs no network, chapter searches merge, the second visit is cached, a failure still answers and is not cached, 404/401s) and the merge helpers that keep progress made while saving was paused.
+Runs 72 tests against the real Express app and an in-memory MongoDB: signup/login validation, JWT and `requireRole` unit tests, search/pagination helper tests, the auth flow (signup → login → protected `/me` → tampered/missing token → rate limiting on failed attempts only), subject CRUD (401s, ownership 403s, validation 400s, duplicate 409s, 404s), nested courses, sections and lessons (numbering, empty states, ownership, search, filters, pagination), course enrolment (student-only access, duplicate and unpublished `409`s, per-student lists, unenrolling), the CBSE catalogue and the study profile (`GET`/`PUT /api/study` clamping, per-account isolation, 401s), the unit videos route (with a stubbed YouTube fetch: the unit header needs no network, chapter searches merge, the second visit is cached, a failure still answers and is not cached, 404/401s) and the merge helpers that keep progress made while saving was paused.
 
 `npm test` and `npm run build` also run on every push and pull request through GitHub Actions ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
@@ -152,7 +152,7 @@ The portal shows whatever MongoDB contains, so an empty database shows empty sta
 - [x] Student-only `POST`/`DELETE /api/courses/:courseId/enroll` and `GET /api/enrollments/mine`
 - [x] Only published courses can be enrolled in; a duplicate enrolment is `409` and leaving a course you never joined is `404`
 - [x] `GET /api/enrollments/mine` returns the course summary — subject, level, sections, lessons and duration — for each enrolment
-- [x] `My learning` page in the student portal, with loading, empty and error states
+- [x] `My subjects` page in the student portal, with loading, empty and error states, showing chosen subjects and enrolled courses in one place
 - [x] Enrol / Leave control on the course outline screen; enrolment state is read from the server on every visit
 - [x] 5 new integration tests; `npm test` → 48 passing
 

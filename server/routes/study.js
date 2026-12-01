@@ -2,6 +2,7 @@ import { Router } from 'express';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { prewarmChapter } from '../lib/chapterPack.js';
+import { getTrack } from '../data/curriculum.js';
 
 // Mounted at /api/study — the signed-in student's chosen subjects, class picks and
 // learning progress, stored on the account so they survive signing out and back in.
@@ -18,11 +19,23 @@ const count = (value, max = 1000) =>
   Number.isFinite(value) ? Math.min(Math.max(Math.floor(value), 0), max) : 0;
 const object = value => (value && typeof value === 'object' && !Array.isArray(value) ? value : {});
 
+const CBSE_KEY = /^cbse:([a-z0-9-]{1,40}):([a-z0-9-]{1,40})$/;
+
+/**
+ * A chosen subject is a catalogue subject id, or a CBSE key naming a class and a
+ * subject that class actually teaches. Both live in the same saved list.
+ */
+function isChosenSubject(value) {
+  if (typeof value !== 'string') return false;
+  if (OBJECT_ID.test(value)) return true;
+  const match = value.match(CBSE_KEY);
+  if (!match) return false;
+  return Boolean(getTrack(match[1])?.subjects.some(subject => subject.id === match[2]));
+}
+
 /** Keep only well-formed subject ids and { trackId, label } class choices. */
 function cleanSelection(body = {}) {
-  const selected = Array.isArray(body.selected)
-    ? body.selected.filter(id => typeof id === 'string' && OBJECT_ID.test(id))
-    : [];
+  const selected = Array.isArray(body.selected) ? body.selected.filter(isChosenSubject) : [];
 
   const classes = {};
   for (const [subjectId, choice] of Object.entries(object(body.classes))) {

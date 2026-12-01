@@ -13,7 +13,7 @@ before(async () => {
   mongoose.set('autoIndex', false);
   await mongoose.connect(mongo.getUri('learnhunt_indexes_test'));
 
-  // Reproduce the Day 10 database: the unique index shipped before subjects existed.
+  // Reproduce the Day 10 database: the unique index shipped without a partial filter.
   await mongoose.connection.db
     .collection('enrollments')
     .createIndex({ student: 1, course: 1 }, { unique: true, name: 'student_1_course_1' });
@@ -27,40 +27,9 @@ after(async () => {
   if (mongo) await mongo.stop();
 });
 
-const subject = (student, track, subjectKey, subjectName) => ({
-  student,
-  kind: 'subject',
-  track,
-  subjectKey,
-  subjectName
-});
-
-test('the Day 10 index rejects a second CBSE subject enrolment', async () => {
-  const student = new mongoose.Types.ObjectId();
-  await Enrollment.create(subject(student, 'class-9', 'mathematics', 'Mathematics'));
-
-  await assert.rejects(
-    Enrollment.create(subject(student, 'class-9', 'science', 'Science')),
-    error => error.code === 11000,
-    'the legacy index must reproduce the reported failure'
-  );
-  await Enrollment.deleteMany({ student });
-});
-
-test('the migration replaces the legacy index and two subjects can coexist', async () => {
+test('the migration replaces the legacy unique course index', async () => {
   const dropped = await ensureEnrollmentIndexes();
   assert.deepEqual(dropped, ['student_1_course_1']);
-
-  const student = new mongoose.Types.ObjectId();
-  await Enrollment.create(subject(student, 'class-9', 'mathematics', 'Mathematics'));
-  await Enrollment.create(subject(student, 'class-9', 'science', 'Science'));
-  assert.equal(await Enrollment.countDocuments({ student }), 2);
-
-  await assert.rejects(
-    Enrollment.create(subject(student, 'class-9', 'mathematics', 'Mathematics')),
-    error => error.code === 11000,
-    'the same subject still cannot be enrolled twice'
-  );
 
   const indexes = await Enrollment.collection.indexes();
   const courseIndex = indexes.find(index => index.name === 'student_1_course_1');
@@ -69,8 +38,16 @@ test('the migration replaces the legacy index and two subjects can coexist', asy
     courseIndex.partialFilterExpression?.course,
     'the course index only covers rows that have a course'
   );
-  const subjectIndex = indexes.find(index => index.name === 'student_1_track_1_subjectKey_1');
-  assert.ok(subjectIndex?.unique, 'one row per student + class + subject');
+
+  const student = new mongoose.Types.ObjectId();
+  const course = new mongoose.Types.ObjectId();
+  await Enrollment.create({ student, course });
+  await assert.rejects(
+    Enrollment.create({ student, course }),
+    error => error.code === 11000,
+    'the same course still cannot be enrolled twice'
+  );
+  await Enrollment.deleteMany({ student });
 });
 
 test('running the migration again changes nothing', async () => {

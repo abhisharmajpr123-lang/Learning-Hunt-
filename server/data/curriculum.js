@@ -10,6 +10,7 @@ const u = (title, chapters) => ({ title, chapters });
 const MATHEMATICS = {
   name: 'Mathematics',
   category: 'Mathematics',
+  stream: 'Science',
   9: [
     u('Unit I · Number Systems', ['Real Numbers']),
     u('Unit II · Algebra', ['Polynomials', 'Linear Equations in Two Variables']),
@@ -243,6 +244,7 @@ const ENGLISH = {
 const PHYSICS = {
   name: 'Physics',
   category: 'Science',
+  stream: 'Science',
   11: [
     u('Unit I · Physical World and Measurement', ['Units and Measurements']),
     u('Unit II · Kinematics', ['Motion in a Straight Line', 'Motion in a Plane']),
@@ -281,6 +283,7 @@ const PHYSICS = {
 const CHEMISTRY = {
   name: 'Chemistry',
   category: 'Science',
+  stream: 'Science',
   11: [
     u('Unit 1 · Some Basic Concepts of Chemistry', ['Some Basic Concepts of Chemistry']),
     u('Unit 2 · Structure of Atom', ['Structure of Atom']),
@@ -311,6 +314,7 @@ const CHEMISTRY = {
 const BIOLOGY = {
   name: 'Biology',
   category: 'Science',
+  stream: 'Science',
   11: [
     u('Unit I · Diversity of Living Organisms', [
       'The Living World',
@@ -369,9 +373,12 @@ const BIOLOGY = {
 const BUSINESS_STUDIES = {
   name: 'Business Studies',
   category: 'Commerce',
+  stream: 'Commerce',
   11: [
-    u('Unit I · Nature and Purpose of Business', [
-      'Concept and Characteristics of Business',
+    u('Unit I · Evolution and Fundamentals of Business', [
+      'History of Trade and Commerce in India',
+      'Business — Meaning and Characteristics',
+      'Business, Profession and Employment',
       'Objectives of Business',
       'Classification of Business Activities',
       'Business Risk'
@@ -417,11 +424,12 @@ const BUSINESS_STUDIES = {
       'Loans from Banks and Financial Institutions',
       'Retained Earnings and Trade Credit'
     ]),
-    u('Unit VIII · Small Business and Entrepreneurship', [
-      'Meaning and Role of Small Business',
-      'MSME Classification',
-      'Government Schemes for Small Business',
-      'Business Entrepreneurship'
+    u('Unit VIII · Small Business and Enterprises', [
+      'Entrepreneurship Development',
+      'MSMED Act 2006 — MSME Classification',
+      'Role of Small Business in India',
+      'Government Schemes and Agencies — NSIC and DIC',
+      'Intellectual Property Rights and Entrepreneurship'
     ]),
     u('Unit IX · Internal Trade', [
       'Meaning and Types of Internal Trade',
@@ -429,10 +437,11 @@ const BUSINESS_STUDIES = {
       'Retail Trade',
       'Goods and Services Tax'
     ]),
-    u('Unit X · International Trade', [
-      'Meaning and Scope of International Trade',
-      'Export and Import Procedures',
-      'Documents Used in Foreign Trade',
+    u('Unit X · International Business', [
+      'International Trade — Concept and Benefits',
+      'Export Trade — Meaning and Procedure',
+      'Import Trade — Meaning and Procedure',
+      'Documents Involved in International Trade',
       'World Trade Organisation'
     ])
   ],
@@ -451,10 +460,9 @@ const BUSINESS_STUDIES = {
       'Techniques of Scientific Management'
     ]),
     u('Unit III · Business Environment', [
-      'Meaning and Dimensions of Business Environment',
-      'Economic Environment in India',
-      'Liberalisation, Privatisation and Globalisation',
-      'Demonetisation and its Impact'
+      'Business Environment — Concept and Importance',
+      'Dimensions of Business Environment',
+      'Demonetisation — Concept and Features'
     ]),
     u('Unit IV · Planning', [
       'Meaning and Features of Planning',
@@ -509,6 +517,271 @@ const BUSINESS_STUDIES = {
   ]
 };
 
+const ACCOUNTANCY = {
+  name: 'Accountancy',
+  category: 'Commerce',
+  stream: 'Commerce',
+  11: [
+    u('Unit I · Theoretical Framework', [
+      'Introduction to Accounting',
+      'Theory Base of Accounting'
+    ]),
+    u('Unit II · Accounting Process', [
+      'Recording of Transactions — I',
+      'Recording of Transactions — II',
+      'Bank Reconciliation Statement',
+      'Trial Balance and Rectification of Errors',
+      'Depreciation, Provisions and Reserves',
+      'Bill of Exchange'
+    ]),
+    u('Unit III · Financial Statements of Sole Proprietorship', [
+      'Financial Statements — I',
+      'Financial Statements — II',
+      'Accounts from Incomplete Records'
+    ])
+  ],
+  12: [
+    u('Unit I · Accounting for Partnership Firms', [
+      'Accounting for Partnership Firms — Fundamentals',
+      'Goodwill — Nature and Valuation',
+      'Change in Profit Sharing Ratio among the Existing Partners',
+      'Admission of a Partner',
+      'Retirement and Death of a Partner',
+      'Dissolution of Partnership Firm'
+    ]),
+    u('Unit II · Accounting for Companies', [
+      'Accounting for Share Capital',
+      'Accounting for Debentures'
+    ]),
+    u('Unit III · Analysis of Financial Statements', [
+      'Financial Statements of a Company',
+      'Analysis of Financial Statements',
+      'Accounting Ratios'
+    ]),
+    u('Unit IV · Cash Flow Statement', ['Cash Flow Statement'])
+  ]
+};
+
+const ECONOMICS = {
+  name: 'Economics',
+  category: 'Commerce',
+  stream: 'Commerce',
+  11: [
+    u('Unit I · Introduction to Statistics', [
+      'What is Economics?',
+      'Meaning, Scope and Importance of Statistics'
+    ]),
+    u('Unit II · Collection, Organisation and Presentation of Data', [
+      'Collection of Data',
+      'Organisation of Data',
+      'Presentation of Data'
+    ]),
+    u('Unit III · Statistical Tools and Interpretation', [
+      'Measures of Central Tendency',
+      'Correlation',
+      'Introduction to Index Numbers'
+    ]),
+    u('Unit IV · Introduction to Microeconomics', [
+      'Microeconomics and Macroeconomics',
+      'Central Problems of an Economy',
+      'Production Possibility Frontier and Opportunity Cost'
+    ]),
+    u('Unit V · Consumer’s Equilibrium and Demand', ['Consumer’s Equilibrium and Demand']),
+    u('Unit VI · Producer Behaviour and Supply', ['Producer Behaviour and Supply']),
+    u('Unit VII · Perfect Competition — Price Determination', [
+      'Perfect Competition — Price Determination',
+      'Simple Applications of Demand and Supply'
+    ])
+  ],
+  12: [
+    u('Unit I · Introductory Macroeconomics', [
+      'National Income and Related Aggregates',
+      'Money and Banking',
+      'Determination of Income and Employment',
+      'Government Budget and the Economy',
+      'Balance of Payments'
+    ]),
+    u('Unit II · Indian Economic Development', [
+      'Development Experience (1947-90) and Economic Reforms since 1991',
+      'Current Challenges Facing the Indian Economy',
+      'Development Experience of India — A Comparison with Neighbours'
+    ])
+  ]
+};
+
+const HISTORY = {
+  name: 'History',
+  category: 'Humanities',
+  stream: 'Arts',
+  11: [
+    u('Unit I · Early Societies', ['Writing and City Life']),
+    u('Unit II · Empires', ['An Empire Across Three Continents', 'Nomadic Empires']),
+    u('Unit III · Changing Traditions', ['The Three Orders', 'Changing Cultural Traditions']),
+    u('Unit IV · Towards Modernisation', [
+      'Displacing Indigenous Peoples',
+      'Paths to Modernisation'
+    ])
+  ],
+  12: [
+    u('Unit I · Themes in Indian History — I', [
+      'Bricks, Beads and Bones',
+      'Kings, Farmers and Towns',
+      'Kinship, Caste and Class',
+      'Thinkers, Beliefs and Buildings'
+    ]),
+    u('Unit II · Themes in Indian History — II', [
+      'Through the Eyes of Travellers',
+      'Bhakti-Sufi Traditions',
+      'An Imperial Capital — Vijayanagara',
+      'Peasants, Zamindars and the State'
+    ]),
+    u('Unit III · Themes in Indian History — III', [
+      'Colonialism and the Countryside',
+      'Rebels and the Raj',
+      'Mahatma Gandhi and the Nationalist Movement',
+      'Framing the Constitution'
+    ])
+  ]
+};
+
+const POLITICAL_SCIENCE = {
+  name: 'Political Science',
+  category: 'Humanities',
+  stream: 'Arts',
+  11: [
+    u('Unit I · Indian Constitution at Work', [
+      'Constitution — Why and How?',
+      'Rights in the Indian Constitution',
+      'Election and Representation',
+      'Executive',
+      'Legislature',
+      'Judiciary',
+      'Federalism',
+      'Local Governments',
+      'Constitution as a Living Document',
+      'The Philosophy of the Constitution'
+    ]),
+    u('Unit II · Political Theory', [
+      'Political Theory — An Introduction',
+      'Freedom',
+      'Equality',
+      'Social Justice',
+      'Rights',
+      'Citizenship',
+      'Nationalism',
+      'Secularism'
+    ])
+  ],
+  12: [
+    u('Unit I · Contemporary World Politics', [
+      'The End of Bipolarity',
+      'Contemporary Centres of Power',
+      'Contemporary South Asia',
+      'International Organisations',
+      'Security in the Contemporary World',
+      'Environment and Natural Resources',
+      'Globalisation'
+    ]),
+    u('Unit II · Politics in India since Independence', [
+      'Challenges of Nation Building',
+      'Era of One-Party Dominance',
+      'Politics of Planned Development',
+      'India’s External Relations',
+      'Challenges to and Restoration of the Congress System',
+      'The Crisis of Democratic Order',
+      'Regional Aspirations',
+      'Recent Developments in Indian Politics'
+    ])
+  ]
+};
+
+const GEOGRAPHY = {
+  name: 'Geography',
+  category: 'Humanities',
+  stream: 'Arts',
+  11: [
+    u('Unit I · Geography as a Discipline', ['Geography as a Discipline']),
+    u('Unit II · The Earth', [
+      'The Origin and Evolution of the Earth',
+      'Interior of the Earth',
+      'Distribution of Oceans and Continents'
+    ]),
+    u('Unit III · Landforms', ['Geomorphic Processes', 'Landforms and their Evolution']),
+    u('Unit IV · Climate', [
+      'Composition and Structure of Atmosphere',
+      'Solar Radiation, Heat Balance and Temperature',
+      'Atmospheric Circulation and Weather Systems',
+      'Water in the Atmosphere',
+      'World Climate and Climate Change'
+    ]),
+    u('Unit V · Water (Oceans)', ['Water (Oceans)', 'Movements of Ocean Water']),
+    u('Unit VI · Life on the Earth', ['Biodiversity and Conservation']),
+    u('Unit VII · India — Physical Environment', [
+      'India — Location',
+      'Structure and Physiography',
+      'Drainage System',
+      'Climate',
+      'Natural Vegetation',
+      'Natural Hazards and Disasters'
+    ])
+  ],
+  12: [
+    u('Unit I · Fundamentals of Human Geography', [
+      'Human Geography — Nature and Scope',
+      'The World Population — Distribution, Density and Growth',
+      'Human Development',
+      'Primary Activities',
+      'Secondary Activities',
+      'Tertiary and Quaternary Activities',
+      'Transport, Communication and Trade',
+      'International Trade'
+    ]),
+    u('Unit II · India — People and Economy', [
+      'Population — Distribution, Density, Growth and Composition',
+      'Human Settlements',
+      'Land Resources and Agriculture',
+      'Water Resources',
+      'Mineral and Energy Resources',
+      'Planning and Sustainable Development in Indian Context',
+      'Transport and Communication',
+      'International Trade',
+      'Geographical Perspective on Selected Issues and Problems'
+    ])
+  ]
+};
+
+const PSYCHOLOGY = {
+  name: 'Psychology',
+  category: 'Humanities',
+  stream: 'Arts',
+  11: [
+    u('Unit I · Understanding Psychology', [
+      'What is Psychology?',
+      'Methods of Enquiry in Psychology'
+    ]),
+    u('Unit II · Human Development', ['Human Development']),
+    u('Unit III · Knowing and Learning', [
+      'Sensory, Attentional and Perceptual Processes',
+      'Learning',
+      'Human Memory',
+      'Thinking'
+    ]),
+    u('Unit IV · Motivation and Emotion', ['Motivation and Emotion'])
+  ],
+  12: [
+    u('Unit I · Individual Differences', [
+      'Variations in Psychological Attributes',
+      'Self and Personality',
+      'Meeting Life Challenges'
+    ]),
+    u('Unit II · Mental Health', ['Psychological Disorders', 'Therapeutic Approaches']),
+    u('Unit III · Social Psychology', [
+      'Attitude and Social Cognition',
+      'Social Influence and Group Processes'
+    ])
+  ]
+};
+
 const SUBJECTS = {
   mathematics: MATHEMATICS,
   science: SCIENCE,
@@ -517,7 +790,13 @@ const SUBJECTS = {
   physics: PHYSICS,
   chemistry: CHEMISTRY,
   biology: BIOLOGY,
-  'business-studies': BUSINESS_STUDIES
+  'business-studies': BUSINESS_STUDIES,
+  accountancy: ACCOUNTANCY,
+  economics: ECONOMICS,
+  history: HISTORY,
+  'political-science': POLITICAL_SCIENCE,
+  geography: GEOGRAPHY,
+  psychology: PSYCHOLOGY
 };
 
 const TRACKS = [
@@ -541,17 +820,41 @@ const TRACKS = [
     id: 'class-11',
     label: 'Class 11',
     kind: 'class',
-    note: 'CBSE senior secondary curriculum',
+    note: 'CBSE senior secondary · Science, Commerce and Arts streams',
     grades: [11],
-    subjects: ['physics', 'chemistry', 'mathematics', 'biology', 'business-studies']
+    subjects: [
+      'physics',
+      'chemistry',
+      'mathematics',
+      'biology',
+      'business-studies',
+      'accountancy',
+      'economics',
+      'history',
+      'political-science',
+      'geography',
+      'psychology'
+    ]
   },
   {
     id: 'class-12',
     label: 'Class 12',
     kind: 'class',
-    note: 'CBSE senior secondary curriculum',
+    note: 'CBSE senior secondary · Science, Commerce and Arts streams',
     grades: [12],
-    subjects: ['physics', 'chemistry', 'mathematics', 'biology', 'business-studies']
+    subjects: [
+      'physics',
+      'chemistry',
+      'mathematics',
+      'biology',
+      'business-studies',
+      'accountancy',
+      'economics',
+      'history',
+      'political-science',
+      'geography',
+      'psychology'
+    ]
   },
   {
     id: 'jee',
@@ -596,8 +899,9 @@ export function listTracks() {
     note: track.note,
     subjectCount: track.subjects.length,
     chapterCount: chapterCount(track.subjects.flatMap(id => unitsFor(track, id))),
-    // Names let the client tell which catalogue subjects have a CBSE syllabus.
-    subjects: track.subjects.map(id => SUBJECTS[id].name)
+    // Ids and names let the client resolve a saved CBSE subject choice and tell
+    // which catalogue subjects have a CBSE syllabus.
+    subjects: track.subjects.map(id => ({ id, name: SUBJECTS[id].name }))
   }));
 }
 
@@ -616,6 +920,8 @@ export function getTrack(trackId) {
         id,
         name: definition.name,
         category: definition.category,
+        // Only the senior classes are split into streams.
+        stream: track.grades.some(grade => grade >= 11) ? definition.stream || null : null,
         unitCount: units.length,
         chapterCount: chapterCount(units)
       };

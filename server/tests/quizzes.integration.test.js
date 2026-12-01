@@ -290,6 +290,40 @@ test('a broken model answers 502 rather than unrelated questions', async () => {
   assert.match(body.message, /unavailable/i);
 });
 
+test('opening a lesson starts its chapter before the quiz is opened', async () => {
+  replyWith(fillers(700, 12));
+  const video = 'Fire and Ice | Class 10 English | First Flight Chapter 2';
+
+  const before = providerCalls;
+  const warm = await call('POST', '/api/quizzes/warm', {
+    token: studentToken,
+    body: { subject: 'English', topic: 'Fire and Ice', video }
+  });
+  assert.equal(warm.status, 202);
+
+  // The quiz opened afterwards joins that warm-up instead of asking the model again.
+  const { status, body } = await call(
+    'GET',
+    quizPath('English', 'Fire and Ice') + '&video=' + encodeURIComponent(video),
+    { token: studentToken }
+  );
+  assert.equal(status, 200);
+  assert.equal(body.questions.length, 10);
+  assert.equal(providerCalls, before + 1, 'opening the lesson already wrote the quiz');
+  assert.match(prompts.at(-1), /Fire and Ice/);
+});
+
+test('a warm-up needs a token and a chapter', async () => {
+  assert.equal(
+    (await call('POST', '/api/quizzes/warm', { body: { topic: 'Fire and Ice' } })).status,
+    401
+  );
+  assert.equal(
+    (await call('POST', '/api/quizzes/warm', { token: studentToken, body: { topic: ' ' } })).status,
+    400
+  );
+});
+
 test('a quiz needs a token and the watched chapter', async () => {
   assert.equal((await call('GET', quizPath('Physics', 'Optics'))).status, 401);
   assert.equal((await call('GET', '/api/quizzes?subject=Physics', { token: studentToken })).status, 400);

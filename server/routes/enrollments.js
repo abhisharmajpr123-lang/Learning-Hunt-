@@ -4,7 +4,6 @@ import Course from '../models/Course.js';
 import Subject from '../models/Subject.js';
 import Enrollment from '../models/Enrollment.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { serializeSubjectEnrollment } from './curriculum.js';
 
 // Mounted at explicit prefixes so only these paths require a token:
 // /api/courses/:courseId/enroll and /api/enrollments/mine.
@@ -16,7 +15,7 @@ const ALREADY_ENROLLED = { success: false, message: 'You are already enrolled in
 
 const run = handler => (req, res, next) => handler(req, res, next).catch(next);
 
-/** The course shape the student portal renders in a My learning row. */
+/** The course shape My subjects renders for an enrolled course. */
 function summarizeCourse(course, subject) {
   const sections = course.sections || [];
   return {
@@ -68,10 +67,8 @@ enrollmentRouter.get('/mine', studentOnly, run(async (req, res) => {
   const courseById = new Map(courses.map(course => [String(course.id), course]));
   const subjectById = new Map(subjects.map(subject => [String(subject.id), subject]));
 
-  // CBSE subject enrolments need no lookup; a course deleted since enrolment
-  // drops out of the learner's list, as before.
+  // A course deleted since enrolment drops out of the learner's list, as before.
   const items = enrollments.flatMap(enrollment => {
-    if (!enrollment.course) return [serializeSubjectEnrollment(enrollment)];
     const course = courseById.get(String(enrollment.course));
     if (!course) return [];
     return [serializeEnrollment(enrollment, course, subjectById.get(String(enrollment.subject)))];

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Check, ChevronLeft, ChevronRight, GraduationCap, Plus, Search } from 'lucide-react';
 import { SubjectIcon } from './SubjectIcon.jsx';
-import { levelLabel, styleFor } from '../lib/catalogue.js';
+import { cbseKey, levelLabel, styleFor } from '../lib/catalogue.js';
 import { useSubjectCourses, useSubjects } from '../hooks/useCatalogue.js';
+import { useTrack, useTracks } from '../hooks/useCurriculum.js';
 
 const CATEGORIES = ['Science', 'Technology', 'Languages', 'Business'];
 const PAGE_SIZE = 6;
@@ -28,7 +29,7 @@ export function CourseRow({ course, subject, onOpen }) {
   );
 }
 
-export function SubjectCard({ subject, chosen, onToggle, expanded, onCourses, onChangeClass, classLabel }) {
+export function SubjectCard({ subject, chosen, onToggle, expanded, onCourses, onChangeClass, classLabel, coursesLabel = 'View courses' }) {
   const style = styleFor(subject);
   const [classMenu, setClassMenu] = useState(false);
 
@@ -77,7 +78,7 @@ export function SubjectCard({ subject, chosen, onToggle, expanded, onCourses, on
           )}
           {onCourses && (
             <button className="link-btn" onClick={onCourses}>
-              {expanded ? 'Hide courses' : 'View courses'} <ArrowRight size={14} />
+              {expanded ? 'Hide courses' : coursesLabel} <ArrowRight size={14} />
             </button>
           )}
           {onChangeClass && classMenu && (
@@ -129,6 +130,166 @@ export function SubjectCourses({ subject, onOpenCourse, onClose }) {
           onOpen={() => onOpenCourse(course.id)}
         />
       ))}
+    </section>
+  );
+}
+
+/**
+ * Class 11-12 subjects grouped by stream (Science, Commerce, Arts). Classes 9-10 have
+ * no streams, so they stay one list with no headings.
+ */
+function streamGroups(subjects) {
+  const groups = [];
+  for (const subject of subjects) {
+    const label = subject.stream || '';
+    let group = groups.find(item => item.label === label);
+    if (!group) {
+      group = { label, subjects: [] };
+      groups.push(group);
+    }
+    group.subjects.push(subject);
+  }
+  return groups;
+}
+
+/**
+ * The subjects CBSE teaches for one class or entrance exam, so Explore subjects lists
+ * the real syllabus subjects and not only the published course catalogue.
+ */
+export function CbseSubjectBrowser({ onOpenSyllabus, chosenIds = [], onToggle }) {
+  const tracks = useTracks();
+  const [picked, setPicked] = useState('');
+  const [notice, setNotice] = useState('');
+  // A CBSE pick is saved in the same chosen-subjects list as a catalogue subject.
+  const chosen = new Set(chosenIds);
+
+  function toggleSubject(track, subject) {
+    const key = cbseKey(track.id, subject.id);
+    const added = chosen.has(key);
+    onToggle?.(key);
+    setNotice(
+      added
+        ? `${subject.name} removed from My subjects.`
+        : `${subject.name} (${track.label}) added to My subjects.`
+    );
+  }
+
+  // The first class is shown until another one is picked.
+  const active = picked || tracks.tracks[0]?.id || '';
+  const detail = useTrack(active);
+  const track = detail.track;
+
+  return (
+    <section className="panel cbse-panel">
+      <div className="panel-head">
+        <div>
+          <small>CBSE CURRICULUM</small>
+          <h2>CBSE subjects</h2>
+        </div>
+        <small>Classes 9-12 · JEE · NEET</small>
+      </div>
+
+      {tracks.status === 'loading' && !tracks.tracks.length && (
+        <p className="muted">Loading classes…</p>
+      )}
+      {tracks.status === 'error' && (
+        <p className="error-notice">
+          {tracks.error} <button className="link-btn" onClick={tracks.reload}>Try again</button>
+        </p>
+      )}
+
+      {tracks.tracks.length > 0 && (
+        <div className="chip-row">
+          {tracks.tracks.map(item => (
+            <button
+              type="button"
+              key={item.id}
+              className={'btn ' + (active === item.id ? 'primary' : 'secondary')}
+              onClick={() => setPicked(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {detail.status === 'loading' && <p className="muted">Loading subjects…</p>}
+      {detail.status === 'error' && (
+        <p className="error-notice">
+          {detail.error} <button className="link-btn" onClick={detail.reload}>Try again</button>
+        </p>
+      )}
+
+      {track && (
+        <div className="cbse-streams">
+          {streamGroups(track.subjects || []).map(group => (
+            <div className="cbse-stream" key={group.label || 'core'}>
+              {group.label && <small className="stream-label">{group.label}</small>}
+              <div className="video-list">
+                {group.subjects.map(subject => {
+                  const style = styleFor(subject);
+                  const key = cbseKey(track.id, subject.id);
+                  const added = chosen.has(key);
+                  return (
+                    <div className="course-row cbse-subject-row" key={subject.id}>
+                      <button
+                        type="button"
+                        className="course-open cbse-subject-open"
+                        onClick={() => onOpenSyllabus?.(track.id, subject.id)}
+                      >
+                        <span className={'course-symbol ' + style.color}>
+                          <SubjectIcon name={style.icon} size={18} />
+                        </span>
+                        <div className="course-details">
+                          <b>{subject.name}</b>
+                          <small>
+                            {subject.unitCount} {subject.unitCount === 1 ? 'unit' : 'units'} ·{' '}
+                            {subject.chapterCount} chapters · {track.label} · CBSE 2025-26
+                          </small>
+                        </div>
+                        <ArrowRight size={15} />
+                      </button>
+                      {onToggle && (
+                        <button
+                          type="button"
+                          className={'btn cbse-add ' + (added ? 'soft-success' : 'secondary')}
+                          onClick={() => toggleSubject(track, subject)}
+                          aria-pressed={added}
+                          title={
+                            added
+                              ? `Remove ${subject.name} from My subjects`
+                              : `Add ${subject.name} (${track.label}) to My subjects`
+                          }
+                        >
+                          {added ? (
+                            <>
+                              <Check size={13} /> Added
+                            </>
+                          ) : (
+                            <>
+                              <Plus size={13} /> Add
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {notice && (
+        <p className="muted cbse-notice" role="status">
+          {notice}
+        </p>
+      )}
+
+      <p className="muted syllabus-source">
+        Pick a subject to open its CBSE units and chapter videos, or add it to My subjects.
+      </p>
     </section>
   );
 }

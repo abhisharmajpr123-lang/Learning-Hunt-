@@ -92,13 +92,17 @@ export default function BrowseClasses({
   const subjectHasCbseSyllabus =
     !subjectName ||
     !tracksReady ||
-    tracks.tracks.some(track => (track.subjects || []).includes(subjectName));
+    tracks.tracks.some(track =>
+      (track.subjects || []).some(subject => subject.name === subjectName)
+    );
   const showPicker = !trackId && subjectHasCbseSyllabus;
   const showNoSyllabus = !trackId && tracksReady && !subjectHasCbseSyllabus;
   // Offer only the classes/exams that actually teach this subject, e.g. Business
   // Studies is Class 11-12 only, Science is Class 9-10 only.
   const offerableTracks = subjectName
-    ? tracks.tracks.filter(track => (track.subjects || []).includes(subjectName))
+    ? tracks.tracks.filter(track =>
+        (track.subjects || []).some(subject => subject.name === subjectName)
+      )
     : tracks.tracks;
 
   return (

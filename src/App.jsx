@@ -9,14 +9,15 @@ import CourseDetail from './pages/CourseDetail.jsx';
 import BrowseClasses from './pages/BrowseClasses.jsx';
 import Syllabus from './pages/Syllabus.jsx';
 import UnitVideos from './pages/UnitVideos.jsx';
-import { CourseRow, SubjectBrowser, SubjectCard } from './components/Catalogue.jsx';
+import { CbseSubjectBrowser, CourseRow, SubjectBrowser, SubjectCard } from './components/Catalogue.jsx';
 import { SubjectIcon } from './components/SubjectIcon.jsx';
-import { styleFor } from './lib/catalogue.js';
-import { useCourses, useSubjects } from './hooks/useCatalogue.js';
+import { parseCbseKey, styleFor } from './lib/catalogue.js';
+import { useSubjects } from './hooks/useCatalogue.js';
 import { useEnrolments } from './hooks/useEnrolments.js';
 import { useTracks } from './hooks/useCurriculum.js';
 import { api } from './lib/api.js';
 import { hasLocalProgressBeyond, mergeStudy } from './lib/studyMerge.js';
+import { countOf, insightAdvice, subjectInsights } from './lib/insights.js';
 import { EMPTY_DAY, awardActivity, localDayKey } from './lib/rewards.js';
 import { isPortalPage, pageTitle, portalFor } from './lib/portals.js';
 import { Activity, ArrowLeft, ArrowRight, Award, Bell, BookOpen, Brain, ChartNoAxesCombined, Check, ClipboardCheck, CloudOff, FileText, Flame, GraduationCap, ListChecks, LogOut, Menu, Plus, ShieldCheck, Sparkles, Target, Upload, Users, Video, Zap } from 'lucide-react';
@@ -212,6 +213,8 @@ function lessonTopic(activity) {
   return String(activity?.chapter || '').trim() || activity?.title || 'This lesson';
 }
 
+
+
 /** The assignment written for one watched chapter, with its upload and its marks. */
 function AssignmentBox({ subject, topic, videoTitle, token, onMarked, onClose }) {
   const [attempt, setAttempt] = useState(0);
@@ -373,22 +376,6 @@ function Table({ students }) {
   );
 }
 
-function SubjectRow({ item, onOpen }) {
-  const style = styleFor(item.subject);
-  return (
-    <button type="button" className="course-row course-open" onClick={onOpen}>
-      <span className={'course-symbol ' + style.color}>
-        <SubjectIcon name={style.icon} size={18} />
-      </span>
-      <div className="course-details">
-        <b>{item.subject.name}</b>
-        <small>{item.subject.trackLabel} · CBSE syllabus</small>
-      </div>
-      <ArrowRight size={15} />
-    </button>
-  );
-}
-
 function Empty({ title, text, action }) {
   return (
     <div className="empty">
@@ -439,12 +426,31 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
     ? Math.round(gradedQuizzes.reduce((sum, activity) => sum + activity.score, 0) / gradedQuizzes.length)
     : null;
   const quizCount = watchedGroups.reduce((sum, group) => sum + group.quizzes.length, 0);
-  const scoredActivities = activities.filter(activity => typeof activity.score === 'number');
-  const weakTopics = scoredActivities.filter(activity => activity.score < 75).slice(0, 3);
-  const revisionTopics = scoredActivities.filter(activity => activity.score >= 75 && activity.score < 90).slice(0, 3);
-  const masteredTopics = scoredActivities.filter(activity => activity.score >= 90).slice(0, 3);
+  // What the student actually did, newest first. The sample rows that ship with the app
+  // carry no timestamp, so they are never shown as this student's own activity.
+  const recentActivity = activities
+    .filter(activity => activity.createdAt)
+    .sort((a, b) => b.createdAt - a.createdAt);
 
-  const [message, setMessage] = useState('');
+  // Topic insights are per subject, from the quiz scores and assignment marks alone.
+  const insights = subjectInsights(activities);
+  const insightText = insightAdvice(insights);
+  const weakTopics = insights.filter(item => item.average < 75).slice(0, 3);
+  const masteredTopics = insights.filter(item => item.average >= 90).slice(0, 3);
+  const insightRows = items =>
+    items.map(item => (
+      <div className="topic-row" key={item.subject}>
+        <div>
+          <span>{item.subject}</span>
+          <em>
+            {countOf(item.quizzes, 'quiz', 'quizzes')} ·{' '}
+            {countOf(item.assignments, 'assignment', 'assignments')}
+          </em>
+        </div>
+        <b>{item.average}%</b>
+      </div>
+    ));
+
   // Which watched subject has an internet quiz open on the Quizzes page, and which
   // lesson has an assignment brief open on the Assignments page.
   const [quizFor, setQuizFor] = useState(null);
@@ -466,13 +472,23 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
   const catalogue = useSubjects({ published: 'true', limit: 50 });
   // Subjects that exist in the CBSE curriculum; only those get a class picker.
   const curriculum = useTracks();
-  const cbseSubjectNames = new Set(curriculum.tracks.flatMap(track => track.subjects || []));
-  const courseFeed = useCourses({ limit: 50 });
-  // Server-side enrolment rows, not a localStorage selection.
+  const cbseSubjectNames = new Set(
+    curriculum.tracks.flatMap(track => (track.subjects || []).map(subject => subject.name))
+  );
+  // Chosen subjects, catalogue and CBSE alike, are the account's saved study setup, so
+  // My subjects reads and writes one list. Course enrolments are the server's own.
   const learning = useEnrolments();
   const mySubjects = catalogue.subjects.filter(subject => selected.includes(subject.id));
-  const myCourses = courseFeed.courses.filter(course => selected.includes(course.subject));
-  const subjectFor = course => catalogue.subjects.find(subject => subject.id === course.subject);
+  const enrolledCourses = learning.enrollments.filter(item => item.kind === 'course');
+  // A CBSE pick is a key in `selected`, resolved here to the class that teaches it.
+  const cbseSubjects = selected.flatMap(key => {
+    const parsed = parseCbseKey(key);
+    if (!parsed) return [];
+    const track = curriculum.tracks.find(item => item.id === parsed.trackId);
+    const subject = (track?.subjects || []).find(item => item.id === parsed.subjectId);
+    if (!track || !subject) return [];
+    return [{ key, trackId: track.id, trackLabel: track.label, subject }];
+  });
   const toggleSubject = id =>
     setSelected(chosen => (chosen.includes(id) ? chosen.filter(item => item !== id) : [...chosen, id]));
 
@@ -482,7 +498,6 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
       { id: now, type, title, subject, detail, score, ...(videoId ? { videoId } : {}), date: 'Just now', createdAt: now },
       ...activities
     ]);
-    setMessage(title + ' recorded in your activity.');
     setRewards(prev => awardActivity(prev, type));
   };
 
@@ -510,9 +525,9 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
       lesson.videoId
     );
 
-  // An enrolment made on another page must show up as soon as My learning opens.
+  // A course enrolment made on its own page must show up as soon as this one opens.
   useEffect(() => {
-    if (page === 'learning') learning.reload();
+    if (page === 'subjects') learning.reload();
   }, [page, learning.reload]);
 
   // Ids from an older catalogue (or a deleted subject) can survive in the saved setup;
@@ -521,7 +536,8 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
     if (catalogue.status !== 'ready' || !catalogue.subjects.length) return;
     const known = new Set(catalogue.subjects.map(subject => subject.id));
     setSelected(current => {
-      const next = current.filter(id => known.has(id));
+      // CBSE picks are keys, not catalogue ids, so they are kept as they are.
+      const next = current.filter(id => known.has(id) || Boolean(parseCbseKey(id)));
       return next.length === current.length ? current : next;
     });
     setSubjectClasses(current => {
@@ -574,6 +590,11 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
           emptyTitle="No subjects match"
           emptyText="Try a different search term or category."
         />
+        <CbseSubjectBrowser
+          onOpenSyllabus={goSyllabus}
+          chosenIds={selected}
+          onToggle={toggleSubject}
+        />
       </>
     );
   }
@@ -581,9 +602,19 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
   if (page === 'subjects') {
     return (
       <>
-        <Heading tag="YOUR LEARNING SPACE" title="My subjects" subtitle="Your chosen subjects and the live courses inside them." />
+        <Heading
+          tag="YOUR LEARNING SPACE"
+          title="My subjects"
+          subtitle="Every subject you chose, from the catalogue and the CBSE curriculum, and the courses you enrolled in."
+        />
         {catalogue.status === 'loading' && <p className="muted">Loading your subjects…</p>}
         {catalogue.status === 'error' && <p className="error-notice">{catalogue.error}</p>}
+        {learning.status === 'error' && (
+          <p className="error-notice">
+            {learning.error}{' '}
+            <button className="link-btn" onClick={learning.reload}>Try again</button>
+          </p>
+        )}
         <div className="subject-grid">
           {mySubjects.map(subject => {
             // Computer Science, Web Development and the like have no CBSE syllabus.
@@ -616,56 +647,53 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
               />
             );
           })}
+          {cbseSubjects.map(({ key, trackId, trackLabel, subject }) => (
+            <SubjectCard
+              key={key}
+              subject={{
+                id: key,
+                name: subject.name,
+                category: trackLabel,
+                description: `The CBSE ${trackLabel} units and chapters for 2025-26.`,
+                published: true
+              }}
+              chosen
+              classLabel={trackLabel}
+              onToggle={() => toggleSubject(key)}
+              onCourses={() => goSyllabus(trackId, subject.id)}
+              coursesLabel="View syllabus"
+            />
+          ))}
         </div>
-        {catalogue.status === 'ready' && !mySubjects.length && (
-          <Empty title="No subjects selected" text="Explore the catalogue and choose what you would like to study." action={() => setPage('discover')} />
-        )}
-      </>
-    );
-  }
-
-  if (page === 'learning') {
-    return (
-      <>
-        <Heading
-          tag="YOUR ENROLMENTS"
-          title="My learning"
-          subtitle="Courses and CBSE subjects you have enrolled in, stored on the server and tied to your account."
-        />
-        {learning.status === 'loading' && <p className="muted">Loading your courses…</p>}
-        {learning.status === 'error' && (
-          <p className="error-notice">
-            {learning.error}{' '}
-            <button className="link-btn" onClick={learning.reload}>Try again</button>
-          </p>
-        )}
-        {learning.status === 'ready' && !learning.enrollments.length && (
-          <Empty
-            title="Nothing enrolled yet"
-            text="Browse classes 9-12, JEE and NEET, then enrol in a subject to see its CBSE syllabus here."
-            action={() => setPage('classes')}
-          />
-        )}
-        {learning.enrollments.length > 0 && (
+        {enrolledCourses.length > 0 && (
           <section className="panel">
-            {learning.enrollments.map(item =>
-              item.kind === 'subject' ? (
-                <SubjectRow
-                  key={item.id}
-                  item={item}
-                  onOpen={() => goSyllabus(item.subject.trackId, item.subject.id)}
-                />
-              ) : (
+            <div className="panel-head">
+              <div>
+                <small>YOUR ENROLMENTS</small>
+                <h2>Courses you enrolled in</h2>
+              </div>
+              <small>
+                {enrolledCourses.length} {enrolledCourses.length === 1 ? 'course' : 'courses'}
+              </small>
+            </div>
+            <div className="video-list">
+              {enrolledCourses.map(item => (
                 <CourseRow
                   key={item.id}
                   course={item.course}
                   subject={item.course.subject}
                   onOpen={() => goCourse(item.course.id)}
                 />
-              )
-            )}
+              ))}
+            </div>
           </section>
         )}
+        {catalogue.status === 'ready' &&
+          !mySubjects.length &&
+          !cbseSubjects.length &&
+          !enrolledCourses.length && (
+            <Empty title="No subjects selected" text="Explore the catalogue and choose what you would like to study." action={() => setPage('discover')} />
+          )}
       </>
     );
   }
@@ -925,8 +953,23 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
           />
         </div>
         <section className="panel">
-          <h2>Recent learning activity</h2>
-          <ActivityFeed items={activities} />
+          <div className="panel-head">
+            <div>
+              <small>YOUR ACTIVITY</small>
+              <h2>Recent learning activity</h2>
+            </div>
+            <small>
+              {recentActivity.length} {recentActivity.length === 1 ? 'event' : 'events'}
+            </small>
+          </div>
+          {recentActivity.length ? (
+            <ActivityFeed items={recentActivity} />
+          ) : (
+            <p className="muted">
+              Nothing recorded yet. Watch a lesson, take a quiz or submit an assignment and it
+              shows up here, newest first.
+            </p>
+          )}
         </section>
       </>
     );
@@ -934,7 +977,7 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
 
   return (
     <>
-      <Heading tag="STUDENT OVERVIEW" title={'Good morning, ' + firstName(user?.name)} subtitle="Keep your curiosity moving. Every completed lesson is progress." />
+      <Heading tag="STUDENT OVERVIEW" title={'Welcome, ' + firstName(user?.name)} subtitle="Keep your curiosity moving. Every completed lesson is progress." />
       <div className="stats-grid">
         <Stat icon={BookOpen} label="Selected subjects" value={selected.length} note="Open My subjects" onClick={() => setPage('subjects')} />
         <Stat icon={Video} label="Videos completed" value={watchedVideos.length} note="See what you watched" onClick={() => setPage('videos')} />
@@ -983,65 +1026,29 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
       </div>
       <section className="panel insight-panel">
         <div className="panel-head">
-          <div><small>QUIZ-BASED INTELLIGENCE</small><h2><Brain size={17} /> Topic insights</h2></div>
-          <span className="insight-note">Based on available demo quiz scores</span>
+          <div><small>QUIZ &amp; ASSIGNMENT INSIGHTS</small><h2><Brain size={17} /> Topic insights</h2></div>
+          <span className="insight-note">From your quiz scores and assignment marks</span>
         </div>
+        <p className="insight-advice">{insightText}</p>
         <div className="insight-columns">
           <div>
             <b className="insight-title weak-title">Needs attention</b>
-            {weakTopics.length ? weakTopics.map((activity, index) => (
-              <div className="topic-row" key={index}><span>{activity.subject}</span><b>{activity.score}%</b></div>
-            )) : <small className="muted">No low-score topics yet.</small>}
+            {weakTopics.length ? insightRows(weakTopics) : <small className="muted">Nothing below 75% — keep it up.</small>}
           </div>
           <div>
-            <b className="insight-title revise-title">Review next</b>
-            {revisionTopics.length ? revisionTopics.map((activity, index) => (
-              <div className="topic-row" key={index}><span>{activity.subject}</span><b>{activity.score}%</b></div>
-            )) : <small className="muted">Nothing queued for revision.</small>}
-          </div>
-          <div>
-            <b className="insight-title mastered-title">Strong topics</b>
-            {masteredTopics.length ? masteredTopics.map((activity, index) => (
-              <div className="topic-row" key={index}><span>{activity.subject}</span><b>{activity.score}%</b></div>
-            )) : <small className="muted">Score 90%+ to master a topic.</small>}
+            <b className="insight-title mastered-title">Strong subjects</b>
+            {masteredTopics.length ? insightRows(masteredTopics) : <small className="muted">Score 90%+ or 9/10 to master a subject.</small>}
           </div>
         </div>
       </section>
-      <div className="two-col">
-        <section className="panel">
-          <div className="panel-head">
-            <div><small>YOUR CLASSROOM</small><h2>Continue learning</h2></div>
-            <button className="link-btn" onClick={() => setPage('subjects')}>All subjects <ArrowRight size={14} /></button>
-          </div>
-          {courseFeed.status === 'loading' && <p className="muted">Loading courses…</p>}
-          {courseFeed.status === 'error' && <p className="error-notice">{courseFeed.error}</p>}
-          {myCourses.length ? (
-            myCourses.slice(0, 4).map(course => (
-              <CourseRow key={course.id} course={course} subject={subjectFor(course)} onOpen={() => goCourse(course.id)} />
-            ))
-          ) : (
-            <p className="muted">Choose a subject to see its courses here.</p>
-          )}
-        </section>
-        <section className="panel">
-          <small>THIS WEEK</small>
-          <h2>Learning snapshot</h2>
-          <div className="big-number">{Math.min(100, Math.round(watchedVideos.length / 6 * 100))}%<small>overall demo progress</small></div>
-          <Bar value={Math.min(watchedVideos.length / 6 * 100, 100)} />
-          <div className="metric"><span>Quiz average</span><b>{quizAverage != null ? quizAverage + '%' : '—'}</b></div>
-          <div className="metric"><span>Assignments submitted</span><b>{assignmentsSubmitted}</b></div>
-          <button className="btn secondary full" onClick={() => setPage('progress')}>View detailed progress <ArrowRight size={14} /></button>
-        </section>
-      </div>
       <section className="panel">
-        <div className="panel-head"><h2>Try the demo activities</h2><small>Actions update your sample activity feed.</small></div>
-        <div className="actions">
-          <button className="btn secondary" onClick={() => addActivity('quiz', 'Practice quiz', 'Mathematics', '9 of 10 correct', 90)}><ListChecks size={15} /> Attempt a quiz</button>
-          <button className="btn secondary" onClick={() => addActivity('assignment', 'Profile card assignment', 'Web Development', 'Submitted · awaiting review', null)}><FileText size={15} /> Submit assignment</button>
-          <button className="btn secondary" onClick={() => addActivity('test', 'Chapter test', 'Physics', 'Completed · 8 of 10', 80)}><ClipboardCheck size={15} /> Take a test</button>
-        </div>
-        {message && <p className="notice">{message}</p>}
-        <ActivityFeed items={activities.slice(0, 3)} />
+        <small>THIS WEEK</small>
+        <h2>Learning snapshot</h2>
+        <div className="big-number">{Math.min(100, Math.round(watchedVideos.length / 6 * 100))}%<small>overall demo progress</small></div>
+        <Bar value={Math.min(watchedVideos.length / 6 * 100, 100)} />
+        <div className="metric"><span>Quiz average</span><b>{quizAverage != null ? quizAverage + '%' : '—'}</b></div>
+        <div className="metric"><span>Assignments submitted</span><b>{assignmentsSubmitted}</b></div>
+        <button className="btn secondary full" onClick={() => setPage('progress')}>View detailed progress <ArrowRight size={14} /></button>
       </section>
     </>
   );
@@ -1632,6 +1639,7 @@ function Portal() {
               trackId={segments[2]}
               subjectId={segments[3]}
               unitIndex={Number(segments[5])}
+              token={token}
               onWatch={recordWatchedVideo}
               onBack={() => navigate(`/${role}/syllabus/${segments[2]}/${segments[3]}`)}
             />

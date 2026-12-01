@@ -250,18 +250,31 @@ export async function loadChapter(kind, subject, topic, lesson = '') {
 }
 
 // One warm-up at a time: the free model answers once every 45 seconds, so a burst of
-// watched videos must not queue up work that delays a quiz the student is waiting on.
+// opened lessons must not queue up work that delays a quiz the student is waiting on.
+// Only the newest request waits, so the lesson opened last is the one written next.
 let warming = false;
+let waiting = null;
 
-/** Start writing a just-watched chapter in the background, so its pages open instantly. */
-export function prewarmChapter(subject, topic, lesson = '') {
-  if (warming) return;
+function warmNow(subject, topic, lesson) {
   warming = true;
   loadChapter('quiz', subject, topic, lesson)
     .catch(() => {})
     .finally(() => {
       warming = false;
+      const next = waiting;
+      waiting = null;
+      if (next) warmNow(next.subject, next.topic, next.lesson);
     });
+}
+
+/** Start writing a chapter's work in the background, so its pages open instantly. */
+export function prewarmChapter(subject, topic, lesson = '') {
+  if (!clean(topic)) return;
+  if (warming) {
+    waiting = { subject, topic, lesson };
+    return;
+  }
+  warmNow(subject, topic, lesson);
 }
 
 export async function clearChapterCache() {

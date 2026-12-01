@@ -25,7 +25,7 @@ export default function CourseDetail({ courseId, onBack }) {
         setEnrolNotice('You left this course.');
       } else {
         await enrolments.enrol(courseId);
-        setEnrolNotice('Added to My learning.');
+        setEnrolNotice('Added to the courses on My subjects.');
       }
     } catch (error) {
       setEnrolNotice(error.message);
