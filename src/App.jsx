@@ -11,7 +11,7 @@ import Syllabus from './pages/Syllabus.jsx';
 import UnitVideos from './pages/UnitVideos.jsx';
 import { CbseSubjectBrowser, CourseRow, SubjectBrowser, SubjectCard } from './components/Catalogue.jsx';
 import { SubjectIcon } from './components/SubjectIcon.jsx';
-import { parseCbseKey, styleFor } from './lib/catalogue.js';
+import { cbseKey, parseCbseKey, styleFor } from './lib/catalogue.js';
 import { useSubjects } from './hooks/useCatalogue.js';
 import { useEnrolments } from './hooks/useEnrolments.js';
 import { useTracks } from './hooks/useCurriculum.js';
@@ -463,6 +463,8 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
   // Remember which card was opened so returning from a syllabus page keeps its class.
   const [browseSubjectId, setBrowseSubjectId] = useState(() => loadSaved('learnhunt-browse-subject', null));
   const [browseChange, setBrowseChange] = useState(false);
+  // A CBSE subject card whose class (track) is being changed; null otherwise.
+  const [changingCbseKey, setChangingCbseKey] = useState(null);
 
   useEffect(() => {
     if (browseSubjectId) localStorage.setItem('learnhunt-browse-subject', JSON.stringify(browseSubjectId));
@@ -548,6 +550,41 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
 
   if (page === 'classes') {
     // Full-screen syllabus browser, opened from My subjects; back returns to that list.
+    if (changingCbseKey) {
+      const parsed = parseCbseKey(changingCbseKey);
+      const track = curriculum.tracks.find(item => item.id === parsed?.trackId);
+      const subject = (track?.subjects || []).find(item => item.id === parsed?.subjectId);
+      return (
+        <div className="screen-view">
+          <div className="screen-view-inner">
+            <BrowseClasses
+              subjectName={subject?.name}
+              trackId={browseChange ? '' : parsed?.trackId || ''}
+              onSelectTrack={track => {
+                const newKey = cbseKey(track.id, parsed.subjectId);
+                setSelected(chosen => [
+                  ...chosen.filter(key => key !== changingCbseKey),
+                  ...(chosen.includes(newKey) ? [] : [newKey])
+                ]);
+                setChangingCbseKey(null);
+                setBrowseChange(false);
+                setPage('subjects');
+              }}
+              onChangeClass={() => setBrowseChange(true)}
+              onOpenSyllabus={(trackId, subjectId) => {
+                setChangingCbseKey(null);
+                goSyllabus(trackId, subjectId);
+              }}
+              onBack={() => {
+                setChangingCbseKey(null);
+                setBrowseChange(false);
+                setPage('subjects');
+              }}
+            />
+          </div>
+        </div>
+      );
+    }
     const chosen = subjectClasses[browseSubjectId || 'last'];
     const browsedCard = catalogue.subjects.find(subject => subject.id === browseSubjectId) || null;
     return (
@@ -629,6 +666,7 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
                 onCourses={
                   hasCbseSyllabus
                     ? () => {
+                        setChangingCbseKey(null);
                         setBrowseSubjectId(subject.id);
                         setBrowseChange(false);
                         setPage('classes');
@@ -638,6 +676,7 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
                 onChangeClass={
                   hasCbseSyllabus
                     ? () => {
+                        setChangingCbseKey(null);
                         setBrowseSubjectId(subject.id);
                         setBrowseChange(true);
                         setPage('classes');
@@ -661,6 +700,11 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
               classLabel={trackLabel}
               onToggle={() => toggleSubject(key)}
               onCourses={() => goSyllabus(trackId, subject.id)}
+              onChangeClass={() => {
+                setChangingCbseKey(key);
+                setBrowseChange(true);
+                setPage('classes');
+              }}
               coursesLabel="View syllabus"
             />
           ))}
