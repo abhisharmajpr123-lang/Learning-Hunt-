@@ -53,7 +53,7 @@ router.get('/', run(async (req, res) => {
     String(req.query.video || '')
   );
   if (!assignment) {
-    res.set('x-model-status', modelFailure());
+    if (req.get('x-model-debug')) res.set('x-model-status', modelFailure());
     return res.status(502).json(UNAVAILABLE);
   }
   return res.status(200).json({ success: true, ...assignment });
@@ -90,13 +90,13 @@ router.post('/submit', run(async (req, res) => {
     String(body.lessonTitle || '')
   );
   if (!assignment) {
-    res.set('x-model-status', modelFailure());
+    if (req.get('x-model-debug')) res.set('x-model-status', modelFailure());
     return res.status(502).json(UNAVAILABLE);
   }
 
   const marked = await markAnswer(assignment, answer);
   if (!marked) {
-    res.set('x-model-status', modelFailure());
+    if (req.get('x-model-debug')) res.set('x-model-status', modelFailure());
     return res.status(502).json(NOT_MARKED);
   }
 

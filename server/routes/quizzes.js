@@ -46,7 +46,7 @@ router.get('/', (req, res, next) => {
   getQuiz(subject, topic, lesson)
     .then(quiz => {
       if (!quiz) {
-        res.set('x-model-status', modelFailure());
+        if (req.get('x-model-debug')) res.set('x-model-status', modelFailure());
         return res.status(502).json(UNAVAILABLE);
       }
       res.set('Cache-Control', 'no-store');

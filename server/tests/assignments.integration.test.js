@@ -7,6 +7,8 @@ import Submission from '../models/Submission.js';
 
 process.env.JWT_SECRET = 'integration-test-secret-that-is-long-enough';
 process.env.JWT_EXPIRES_IN = '1h';
+// Only the provider this file stubs: a failover provider would reach the internet.
+process.env.MODEL_PROVIDERS = 'pollinations';
 
 const PASSWORD = 'StrongPass123';
 const GENERATE_URL = 'https://text.pollinations.ai/openai';
