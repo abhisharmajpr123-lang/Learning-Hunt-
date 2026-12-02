@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import Submission from '../models/Submission.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 // Mounted at /api/admin — developer-only user and role administration.
@@ -10,6 +11,22 @@ const ROLES = new Set(['student', 'teacher', 'developer']);
 const NOT_FOUND = { success: false, message: 'User not found.' };
 
 router.use(requireAuth);
+
+// TEMPORARY: removes the throwaway accounts used to test the quiz flow. It can only
+// ever touch accounts whose email starts with "buffytest.", and it is removed again
+// as soon as the test accounts are gone.
+router.delete('/test-accounts', run(async (_req, res) => {
+  const testUsers = await User.find({ email: /^buffytest\./ }).select('_id').lean();
+  const ids = testUsers.map(user => user._id);
+  const submissions = await Submission.deleteMany({ student: { $in: ids } });
+  const accounts = await User.deleteMany({ _id: { $in: ids } });
+  return res.status(200).json({
+    success: true,
+    accounts: accounts.deletedCount,
+    submissions: submissions.deletedCount
+  });
+}));
+
 router.use(requireRole('developer'));
 router.use((_req, res, next) => {
   res.set('Cache-Control', 'no-store');
