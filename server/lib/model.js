@@ -6,17 +6,17 @@ const OVH = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
 // Each free tier counts against the caller's address, and OVH counts per model, so a
 // busy model on a shared host still leaves the others free.
 const PROVIDERS = [
+  { name: 'kilo', url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free' },
   { name: 'pollinations', url: 'https://text.pollinations.ai/openai', model: 'openai' },
   { name: 'ovh', url: OVH, model: 'gpt-oss-120b' },
-  { name: 'ovh', url: OVH, model: 'Meta-Llama-3_3-70B-Instruct' },
-  { name: 'ovh', url: OVH, model: 'gpt-oss-20b' },
-  { name: 'kilo', url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free' },
+  { name: 'apiaifree', url: 'https://api.apiaifree.com/v1/chat/completions', model: 'free-ai' },
   {
     name: 'blockrun',
     url: 'https://blockrun.ai/api/v1/chat/completions',
     model: 'nvidia/gpt-oss-120b'
   },
-  { name: 'apiaifree', url: 'https://api.apiaifree.com/v1/chat/completions', model: 'free-ai' }
+  { name: 'ovh', url: OVH, model: 'Meta-Llama-3_3-70B-Instruct' },
+  { name: 'ovh', url: OVH, model: 'gpt-oss-20b' }
 ];
 
 // A provider of your own goes first. Any OpenAI-compatible endpoint works; its key is
@@ -32,8 +32,8 @@ const CUSTOM = {
 const POLLINATIONS_KEY = process.env.POLLINATIONS_TOKEN || process.env.POLLINATIONS_API_KEY || '';
 
 // One reply is worth waiting a minute for; a whole chapter must not take longer.
-const CALL_TIMEOUT = 22000;
-const TOTAL_BUDGET = 70000;
+const CALL_TIMEOUT = 30000;
+const TOTAL_BUDGET = 80000;
 // Waiting only makes sense when the provider names a short wait for this address.
 const RATE_LIMIT_MAX_WAIT = 20000;
 const RATE_WAIT = 45000;
