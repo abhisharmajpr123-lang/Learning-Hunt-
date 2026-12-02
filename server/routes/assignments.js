@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { getAssignment } from '../lib/assignments.js';
 import { markAnswer } from '../lib/marking.js';
+import { modelFailure } from '../lib/model.js';
 import Submission from '../models/Submission.js';
 
 // Mounted at /api/assignments — the work set for a watched lesson, and its submission.
@@ -51,7 +52,10 @@ router.get('/', run(async (req, res) => {
     topic,
     String(req.query.video || '')
   );
-  if (!assignment) return res.status(502).json(UNAVAILABLE);
+  if (!assignment) {
+    res.set('x-model-status', modelFailure());
+    return res.status(502).json(UNAVAILABLE);
+  }
   return res.status(200).json({ success: true, ...assignment });
 }));
 
@@ -85,10 +89,16 @@ router.post('/submit', run(async (req, res) => {
     topic,
     String(body.lessonTitle || '')
   );
-  if (!assignment) return res.status(502).json(UNAVAILABLE);
+  if (!assignment) {
+    res.set('x-model-status', modelFailure());
+    return res.status(502).json(UNAVAILABLE);
+  }
 
   const marked = await markAnswer(assignment, answer);
-  if (!marked) return res.status(502).json(NOT_MARKED);
+  if (!marked) {
+    res.set('x-model-status', modelFailure());
+    return res.status(502).json(NOT_MARKED);
+  }
 
   const row = await Submission.create({
     student: req.user.id,

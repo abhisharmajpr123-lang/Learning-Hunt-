@@ -6,26 +6,95 @@ const REQUEST_TIMEOUT = 60000;
 // long to wait, waiting for the reply beats failing the request.
 const RATE_LIMIT_BUFFER = 2000;
 const RATE_LIMIT_MAX_WAIT = 55000;
+// Said nothing useful about the wait? The endpoint's own rule is 45 seconds.
+const RATE_WAIT = 45000;
+// A dropped connection or a 5xx is worth another try, but only briefly.
+const TRANSIENT_WAIT = 3000;
+const MAX_ATTEMPTS = 3;
+// No request may sit on the line longer than this, however many retries it gets.
+const TOTAL_BUDGET = 75000;
 
-/** One request to the model. A missing `retryAfter` means "do not try again". */
-async function askOnce(system, prompt, temperature) {
+// Why the last reply failed, so a 502 can name the cause instead of guessing.
+let lastFailure = null;
+
+/** A short, ASCII-only description of the last model failure. */
+export function modelFailure() {
+  if (!lastFailure) return '';
+  const { status, error, detail } = lastFailure;
+  return String([status ? `status ${status}` : '', error || '', detail || ''].join(' '))
+    .replace(/[^\x20-\x7E]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 200);
+}
+
+function note(failure) {
+  lastFailure = { ...failure, at: new Date().toISOString() };
+  console.error(
+    '[model]',
+    lastFailure.status || lastFailure.error || 'no reply',
+    String(lastFailure.detail || '').slice(0, 300)
+  );
+}
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/** How long a Retry-After header asks for, in ms; 0 when it is missing or unusable. */
+function waitFromHeader(value) {
+  if (!value) return 0;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000 + RATE_LIMIT_BUFFER;
+  const when = Date.parse(value);
+  if (Number.isFinite(when)) return Math.max(0, when - Date.now()) + RATE_LIMIT_BUFFER;
+  return 0;
+}
+
+/**
+ * How long the body asks for. "Please wait 36 seconds" and "1 reply every 45 seconds"
+ * are both answers; the first number in either is the wait.
+ */
+function waitFromBody(body) {
+  const text = String(body || '');
+  const said = [
+    /(?:wait|retry|again|try)\D{0,24}?(\d{1,3})\s*(?:ms|s|sec|seconds?)\b/i,
+    /(?:every|within|in)\s+(\d{1,3})\s*(?:s|sec|seconds?)\b/i,
+    /(\d{1,3})\s*(?:s|sec|seconds?)\b/i
+  ];
+  for (const pattern of said) {
+    const match = text.match(pattern);
+    if (match) {
+      const seconds = Number(match[1]);
+      if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000 + RATE_LIMIT_BUFFER;
+    }
+  }
+  return 0;
+}
+
+/**
+ * One request to the model. `retryAfter` is how long to wait before the next attempt;
+ * `dropModel` means the endpoint refused the model name, so try its default.
+ */
+async function askOnce(system, prompt, temperature, model) {
+  const payload = {
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: prompt }
+    ],
+    temperature
+  };
+  if (model) payload.model = model;
+
   let response;
   try {
     response = await fetch(GENERATE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({
-        model: 'openai',
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: prompt }
-        ],
-        temperature
-      }),
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT)
     });
-  } catch {
-    return { ok: false, retryAfter: 0 };
+  } catch (error) {
+    note({ error: error?.name || 'request failed', detail: error?.message, model });
+    return { ok: false, retryAfter: TRANSIENT_WAIT };
   }
 
   if (response.ok) {
@@ -33,33 +102,51 @@ async function askOnce(system, prompt, temperature) {
       const data = await response.json();
       const content = data?.choices?.[0]?.message?.content;
       return { ok: true, content: typeof content === 'string' ? content : '' };
-    } catch {
-      return { ok: false, retryAfter: 0 };
+    } catch (error) {
+      note({ status: response.status, error: 'unreadable reply', detail: error?.message, model });
+      return { ok: false, retryAfter: TRANSIENT_WAIT };
     }
   }
 
   const body = await response.text().catch(() => '');
-  if (response.status === 402 || response.status === 429) {
-    const header = Number(response.headers.get('retry-after'));
-    // "Please wait 36 seconds" is the wait; "1 reply every 45 seconds" is the rule.
-    const said =
-      body.match(/wait\s+(\d+)\s*s(?:ec(?:onds?)?)?\b/i) ||
-      body.match(/every\s+(\d+)\s*s(?:ec(?:onds?)?)?\b/i);
-    const seconds = header > 0 ? header : said ? Number(said[1]) : 0;
-    const waitMs = seconds ? seconds * 1000 + RATE_LIMIT_BUFFER : 0;
-    return { ok: false, retryAfter: waitMs > 0 && waitMs <= RATE_LIMIT_MAX_WAIT ? waitMs : 0 };
+  const status = response.status;
+
+  if (status === 402 || status === 429) {
+    const wait =
+      waitFromHeader(response.headers.get('retry-after')) || waitFromBody(body) || RATE_WAIT;
+    note({ status, detail: body, model, waitMs: wait });
+    return { ok: false, retryAfter: wait };
   }
-  return { ok: false, retryAfter: 0 };
+
+  // The model name was refused; the endpoint has a default worth one more try.
+  if ((status === 400 || status === 404) && model) {
+    note({ status, detail: body, model, dropModel: true });
+    return { ok: false, retryAfter: 0, dropModel: true };
+  }
+
+  note({ status, detail: body, model });
+  return { ok: false, retryAfter: status >= 500 ? TRANSIENT_WAIT : 0 };
 }
 
-/** The model's reply text, or null when it could not answer. */
+/** The model's reply text, or null when it could not answer within the budget. */
 export async function askModel(system, prompt, { temperature = 0.8 } = {}) {
+  const started = Date.now();
   let waitMs = 0;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
-    const result = await askOnce(system, prompt, temperature);
+  let model = 'openai';
+
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    if (waitMs) {
+      if (Date.now() - started + waitMs > TOTAL_BUDGET) return null;
+      await sleep(waitMs);
+    }
+    const result = await askOnce(system, prompt, temperature, model);
     if (result.ok) return result.content;
-    if (!result.retryAfter) return null;
+    if (result.dropModel) {
+      model = undefined;
+      waitMs = 0;
+      continue;
+    }
+    if (!result.retryAfter || result.retryAfter > RATE_LIMIT_MAX_WAIT) return null;
     waitMs = result.retryAfter;
   }
   return null;

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { getQuiz } from '../lib/quiz.js';
 import { prewarmChapter } from '../lib/chapterPack.js';
+import { modelFailure } from '../lib/model.js';
 
 // Mounted at /api/quizzes — practice questions for the lesson a student watched.
 const router = Router();
@@ -44,7 +45,10 @@ router.get('/', (req, res, next) => {
   const lesson = String(req.query.video || '').trim();
   getQuiz(subject, topic, lesson)
     .then(quiz => {
-      if (!quiz) return res.status(502).json(UNAVAILABLE);
+      if (!quiz) {
+        res.set('x-model-status', modelFailure());
+        return res.status(502).json(UNAVAILABLE);
+      }
       res.set('Cache-Control', 'no-store');
       return res.status(200).json({ success: true, subject, ...quiz });
     })
