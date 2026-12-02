@@ -2,19 +2,21 @@
 // chapter assignments. There is no single provider that can be relied on: each free
 // tier has its own per-IP quota, so a chapter is written by whichever provider answers
 // first and the next one takes over when one is used up.
+const OVH = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
+// Each free tier counts against the caller's address, and OVH counts per model, so a
+// busy model on a shared host still leaves the others free.
 const PROVIDERS = [
   { name: 'pollinations', url: 'https://text.pollinations.ai/openai', model: 'openai' },
-  {
-    name: 'ovh',
-    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
-    model: 'gpt-oss-120b'
-  },
+  { name: 'ovh', url: OVH, model: 'gpt-oss-120b' },
+  { name: 'ovh', url: OVH, model: 'Meta-Llama-3_3-70B-Instruct' },
+  { name: 'ovh', url: OVH, model: 'gpt-oss-20b' },
   { name: 'kilo', url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free' },
   {
     name: 'blockrun',
     url: 'https://blockrun.ai/api/v1/chat/completions',
     model: 'nvidia/gpt-oss-120b'
-  }
+  },
+  { name: 'apiaifree', url: 'https://api.apiaifree.com/v1/chat/completions', model: 'free-ai' }
 ];
 
 // A provider of your own goes first. Any OpenAI-compatible endpoint works; its key is
@@ -30,7 +32,7 @@ const CUSTOM = {
 const POLLINATIONS_KEY = process.env.POLLINATIONS_TOKEN || process.env.POLLINATIONS_API_KEY || '';
 
 // One reply is worth waiting a minute for; a whole chapter must not take longer.
-const CALL_TIMEOUT = 25000;
+const CALL_TIMEOUT = 22000;
 const TOTAL_BUDGET = 70000;
 // Waiting only makes sense when the provider names a short wait for this address.
 const RATE_LIMIT_MAX_WAIT = 20000;
@@ -163,6 +165,22 @@ async function askOnce(provider, system, prompt, temperature) {
 }
 
 /** The model's reply text, or null when no provider could answer within the budget. */
+/** One tiny request per provider, so a failing chain can be seen provider by provider. */
+export async function probeProviders() {
+  return Promise.all(
+    providerList().map(async provider => {
+      const started = Date.now();
+      const result = await askOnce(provider, 'Reply in one word.', 'Say ready.', 0);
+      return {
+        provider: provider.name,
+        model: provider.model || '(default)',
+        status: result.ok ? 'ok' : result.status || result.error || 'failed',
+        ms: Date.now() - started
+      };
+    })
+  );
+}
+
 export async function askModel(system, prompt, { temperature = 0.8 } = {}) {
   const started = Date.now();
   const failures = [];
