@@ -85,6 +85,15 @@
 - [x] History dates read Today / Yesterday / a real date rather than a stored label
 - [x] `npm test` → 72 passing
 
+### Day 15 — Account settings, light/dark theme and the end of course enrolment
+- [x] A student's name in the sidebar opens `/{role}/account` with the signed-in name, email, chosen subjects, watched videos, XP and streak, plus Account settings and Sign out
+- [x] `/{role}/settings` edits the name and email shown across the portal through `PATCH /api/auth/me`; validation answers `400` and an email already used answers `409`
+- [x] Password change through `PATCH /api/auth/password` requires the current password and refuses reusing it
+- [x] Reset learning data calls `DELETE /api/study` after a confirmation step, clearing subjects, class picks, watch history, scores, XP, streak and daily missions
+- [x] Light and dark themes, chosen in Settings and saved in the browser; the saved theme is applied before the first render
+- [x] Course enrolment removed: the model, routes, hook, indexes and tests are gone, and a course outline no longer checks enrolment
+- [x] Settings integration tests cover profile, password and reset, including 401s and per-account isolation; `npm test` → 104 passing
+
 ### Core product features
 - [x] Real signup and login against the API, with role-aware portal routing
 - [x] Student subject selection and discovery over the live catalogue

@@ -168,3 +168,12 @@ The portal shows whatever MongoDB contains, so an empty database shows empty sta
 - [x] The demo "Complete a video" button is gone, and the completed-lessons list it fed was removed from the client, the merge helpers and the study API
 - [x] History dates read Today / Yesterday / a real date, instead of a stored string that never ages
 - [x] `npm test` → 72 passing
+
+## Day 15 — Account settings, theme and no course enrolment
+- [x] A student's name in the sidebar opens `/{role}/account`: the signed-in name, email, chosen subjects, watched videos, XP and streak, with **Account settings** and **Sign out** on it
+- [x] `/{role}/settings` edits the name and email the portal shows everywhere through `PATCH /api/auth/me`; validation answers `400` and an email another account already uses answers `409`
+- [x] `PATCH /api/auth/password` needs the current password, refuses the same password again and stores only a hash (same 12 rounds)
+- [x] **Reset learning data** clears the chosen subjects, class picks, watch history, scores, XP, streak and daily missions through `DELETE /api/study`, behind a confirmation step
+- [x] Light and dark themes, chosen in Settings and saved per browser: the saved theme is applied before the first render, so a reload never flashes the wrong one
+- [x] Course enrolment is gone: the `Enrollment` model, `/api/enrollments` routes, the `useEnrolments` hook, their tests and the extra indexes were removed, and a course outline is open to any signed-in student
+- [x] 3 settings integration tests (profile, password, reset, with 401s and per-account isolation); `npm test` → 104 passing
