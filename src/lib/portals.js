@@ -2,29 +2,22 @@ import {
   BookOpen,
   ChartNoAxesCombined,
   ClipboardCheck,
-  GraduationCap,
   LayoutDashboard,
   Search,
   Users,
-  Bell,
-  Trophy,
   Layers,
-  BookMarked,
   Megaphone,
   ShieldCheck
 } from 'lucide-react';
 
 export const PORTALS = {
+  // The student portal keeps only the four screens the learner moves between:
+  // overview, their subjects, the catalogue, and progress.
   student: [
     ['overview', 'Overview', LayoutDashboard],
-    ['courses', 'My courses', GraduationCap],
     ['subjects', 'My subjects', BookOpen],
     ['discover', 'Explore subjects', Search],
-    ['assessments', 'Assessments', ClipboardCheck],
-    ['analytics', 'Progress', ChartNoAxesCombined],
-    ['achievements', 'Achievements', Trophy],
-    ['flashcards', 'Revision deck', BookMarked],
-    ['inbox', 'Inbox', Bell]
+    ['analytics', 'Progress', ChartNoAxesCombined]
   ],
   teacher: [
     ['overview', 'Overview', LayoutDashboard],
