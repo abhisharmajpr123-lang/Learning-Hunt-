@@ -36,7 +36,7 @@ export default function Landing() {
         ))}
       </section>
       <section className="landing-footer">
-        <BookOpen size={14} /> Learn Hunt — AI-free, zero-cost learning platform.
+        <BookOpen size={14} /> Learn Hunt — free learning platform, no paid tiers.
       </section>
     </div>
   );
