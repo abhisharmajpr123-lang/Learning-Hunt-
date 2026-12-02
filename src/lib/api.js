@@ -116,7 +116,73 @@ export const api = {
   // The study setup saved on the signed-in account (selected subjects and classes).
   study: token => request('/api/study', { token }),
   saveStudy: (body, token) => request('/api/study', { method: 'PUT', body, token }),
-  resetStudy: token => request('/api/study', { method: 'DELETE', token })
+  resetStudy: token => request('/api/study', { method: 'DELETE', token }),
+
+  // Enrolment
+  enrollments: token => request('/api/enrollments', { token }),
+  enroll: (courseId, token) => request(`/api/enrollments/${courseId}`, { method: 'POST', token }),
+  leaveCourse: (courseId, token) => request(`/api/enrollments/${courseId}`, { method: 'DELETE', token }),
+
+  // Lesson progress
+  courseProgress: (courseId, token) => request(`/api/progress/${courseId}`, { token }),
+  saveLessonProgress: (courseId, lessonId, body, token) =>
+    request(`/api/progress/${courseId}/lessons/${lessonId}`, { method: 'PUT', body, token }),
+  continueLearning: token => request('/api/progress', { token }),
+
+  // Course authoring
+  createCourse: (body, token) => request(`/api/subjects/${body.subject}/courses`, { method: 'POST', body: { title: body.title, description: body.description, level: body.level, published: body.published, cover: body.cover }, token }),
+  updateCourse: (id, body, token) => request(`/api/courses/${id}`, { method: 'PATCH', body, token }),
+  deleteCourse: (id, token) => request(`/api/courses/${id}`, { method: 'DELETE', token }),
+  addSection: (courseId, body, token) => request(`/api/courses/${courseId}/sections`, { method: 'POST', body, token }),
+  addLesson: (courseId, sectionId, body, token) => request(`/api/courses/${courseId}/sections/${sectionId}/lessons`, { method: 'POST', body, token }),
+  deleteSection: (courseId, sectionId, token) => request(`/api/courses/${courseId}/sections/${sectionId}`, { method: 'DELETE', token }),
+  deleteLesson: (courseId, sectionId, lessonId, token) => request(`/api/courses/${courseId}/sections/${sectionId}/lessons/${lessonId}`, { method: 'DELETE', token }),
+
+  // Assessments
+  assessments: (params, token) => request(`/api/assessments${queryString(params)}`, { token }),
+  assessment: (id, token) => request(`/api/assessments/${id}`, { token }),
+  createAssessment: (body, token) => request('/api/assessments', { method: 'POST', body, token }),
+  updateAssessment: (id, body, token) => request(`/api/assessments/${id}`, { method: 'PATCH', body, token }),
+  deleteAssessment: (id, token) => request(`/api/assessments/${id}`, { method: 'DELETE', token }),
+  startAttempt: (id, token) => request(`/api/assessments/${id}/attempts`, { method: 'POST', token }),
+  attempt: (id, attemptId, token) => request(`/api/assessments/${id}/attempts/${attemptId}`, { token }),
+  saveAttempt: (id, attemptId, body, token) =>
+    request(`/api/assessments/${id}/attempts/${attemptId}`, { method: 'PUT', body, token }),
+  submitAttempt: (id, attemptId, body, token) =>
+    request(`/api/assessments/${id}/attempts/${attemptId}/submit`, { method: 'POST', body, token }),
+  assessmentAttempts: (id, token) => request(`/api/assessments/${id}/attempts`, { token }),
+  reviewAttempt: (id, attemptId, body, token) =>
+    request(`/api/assessments/${id}/attempts/${attemptId}/review`, { method: 'PATCH', body, token }),
+  submissions: (params, token) => request(`/api/assessments/submissions${queryString(params)}`, { token }),
+  questionBanks: (params, token) => request(`/api/assessments/banks${queryString(params)}`, { token }),
+  createQuestionBank: (body, token) => request('/api/assessments/banks', { method: 'POST', body, token }),
+
+  // Notifications
+  notifications: token => request('/api/notifications', { token }),
+  readNotification: (id, token) => request(`/api/notifications/${id}/read`, { method: 'PATCH', token }),
+  readAllNotifications: token => request('/api/notifications/read-all', { method: 'POST', token }),
+  announcements: (params, token) => request(`/api/notifications/announcements${queryString(params)}`, { token }),
+  postAnnouncement: (body, token) => request('/api/notifications/announcements', { method: 'POST', body, token }),
+
+  // Flashcards
+  flashcards: (params, token) => request(`/api/flashcards${queryString(params)}`, { token }),
+  flashcardDecks: token => request('/api/flashcards/decks', { token }),
+  createFlashcard: (body, token) => request('/api/flashcards', { method: 'POST', body, token }),
+  updateFlashcard: (id, body, token) => request(`/api/flashcards/${id}`, { method: 'PATCH', body, token }),
+  deleteFlashcard: (id, token) => request(`/api/flashcards/${id}`, { method: 'DELETE', token }),
+  reviewFlashcard: (id, rating, token) =>
+    request(`/api/flashcards/${id}/review`, { method: 'POST', body: { rating }, token }),
+
+  // Achievements & analytics
+  achievements: token => request('/api/achievements', { token }),
+  studentAnalytics: token => request('/api/analytics/student', { token }),
+  courseAnalytics: (courseId, token) => request(`/api/analytics/course/${courseId}`, { token }),
+  platformStats: token => request('/api/analytics/platform', { token }),
+
+  // Admin
+  adminUsers: token => request('/api/admin/users', { token }),
+  updateUserRole: (id, role, token) =>
+    request(`/api/admin/users/${id}/role`, { method: 'PATCH', body: { role }, token })
 };
 
 export { API_URL };

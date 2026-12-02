@@ -17,6 +17,18 @@ import { cbseKey, parseCbseKey, styleFor } from './lib/catalogue.js';
 import { useSubjects } from './hooks/useCatalogue.js';
 import { useTracks } from './hooks/useCurriculum.js';
 import { api } from './lib/api.js';
+import Landing from './pages/Landing.jsx';
+import StudentCourses from './pages/StudentCourses.jsx';
+import CoursePlayer from './pages/CoursePlayer.jsx';
+import Assessments from './pages/Assessments.jsx';
+import StudentAnalytics from './pages/StudentAnalytics.jsx';
+import Achievements from './pages/Achievements.jsx';
+import Flashcards from './pages/Flashcards.jsx';
+import Inbox from './pages/Inbox.jsx';
+import TeacherCourses from './pages/TeacherCourses.jsx';
+import TeacherReview from './pages/TeacherReview.jsx';
+import TeacherAnnouncements from './pages/TeacherAnnouncements.jsx';
+import DeveloperControl from './pages/DeveloperControl.jsx';
 import { hasLocalProgressBeyond, mergeStudy } from './lib/studyMerge.js';
 import { countOf, insightAdvice, subjectInsights } from './lib/insights.js';
 import { EMPTY_DAY, awardActivity, localDayKey } from './lib/rewards.js';
@@ -843,9 +855,7 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
           </div>
         )}
         <p className="muted quiz-source">
-          Quiz questions are written for each chapter by an AI model through{' '}
-          <a href="https://pollinations.ai/" target="_blank" rel="noreferrer">Pollinations</a>, then
-          saved so the same chapter reuses them.
+          Quizzes are generated for each chapter and saved so the same chapter reuses them.
         </p>
       </>
     );
@@ -930,9 +940,7 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
           </div>
         )}
         <p className="muted quiz-source">
-          Assignments are written for each chapter by an AI model through{' '}
-          <a href="https://pollinations.ai/" target="_blank" rel="noreferrer">Pollinations</a>, then
-          saved so the same chapter reuses them. Marks come from the submitted answer.
+          Assignments are authored for each chapter and saved so the same chapter reuses them. Marks come from the submitted answer.
         </p>
       </>
     );
@@ -966,6 +974,29 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
         onBack={() => setPage('account')}
       />
     );
+  }
+
+  if (page === 'courses') {
+    return <StudentCourses token={token} goCourse={id => navigate(`/${role}/player/${id}`)} />;
+  }
+  if (page === 'courseplayer') {
+    // hidden; handled by isCourseOutline already
+    return null;
+  }
+  if (page === 'assessments') {
+    return <Assessments token={token} />;
+  }
+  if (page === 'analytics') {
+    return <StudentAnalytics token={token} />;
+  }
+  if (page === 'achievements') {
+    return <Achievements token={token} />;
+  }
+  if (page === 'flashcards') {
+    return <Flashcards token={token} />;
+  }
+  if (page === 'inbox') {
+    return <Inbox token={token} />;
   }
 
   if (page === 'progress') {
@@ -1092,7 +1123,7 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
   );
 }
 
-function Teacher({ page, setPage, user, students, goCourse }) {
+function Teacher({ page, setPage, user, token, students, goCourse }) {
   const [type, setType] = useState('Quiz');
   const [title, setTitle] = useState('');
   const [subjectId, setSubjectId] = useState('');
@@ -1108,6 +1139,24 @@ function Teacher({ page, setPage, user, students, goCourse }) {
       <>
         <Heading tag="LEARNER SUPPORT" title="Your students" subtitle="Review learner engagement and identify who may need extra support." />
         <section className="panel"><h2>Student overview</h2><Table students={students} /></section>
+      </>
+    );
+  }
+
+  if (page === 'courses') {
+    return <TeacherCourses token={token} goCourse={goCourse} />;
+  }
+  if (page === 'review') {
+    return <TeacherReview token={token} />;
+  }
+  if (page === 'announcements') {
+    return <TeacherAnnouncements token={token} />;
+  }
+  if (page === 'analytics') {
+    return (
+      <>
+        <Heading tag="CLASS ANALYTICS" title="Course analytics" subtitle="Real statistics from your courses." />
+        <p className="muted">Open a course to view its analytics.</p>
       </>
     );
   }
@@ -1177,9 +1226,9 @@ function Teacher({ page, setPage, user, students, goCourse }) {
       <Heading tag="TEACHER WORKSPACE" title={'Good morning, ' + firstName(user?.name)} subtitle="Plan lessons, support learners and see how your classes are progressing." />
       <div className="stats-grid">
         <Stat icon={BookOpen} label="Subjects teaching" value={mine.total} note="Your classroom" />
-        <Stat icon={Users} label="Active students" value="94" note="Across demo subjects" />
-        <Stat icon={ClipboardCheck} label="To review" value="8" note="Assignments and tests" />
-        <Stat icon={ChartNoAxesCombined} label="Class average" value="81%" note="Quiz and test scores" />
+        <Stat icon={Users} label="Subjects teaching" value={mine.total} note="Your classroom" />
+        <Stat icon={ClipboardCheck} label="To review" value="—" note="Open submissions" />
+        <Stat icon={ChartNoAxesCombined} label="Class average" value="—" note="From real attempts" />
       </div>
       <div className="two-col">
         <section className="panel">
@@ -1220,8 +1269,7 @@ function Teacher({ page, setPage, user, students, goCourse }) {
   );
 }
 
-function Developer({ page, setPage, students, user, goCourse }) {
-  const { token } = useAuth();
+function Developer({ page, setPage, token, students, user, goCourse }) {
   const catalogue = useSubjects({ limit: 50 });
   const [name, setName] = useState('');
   const [category, setCategory] = useState('Technology');
@@ -1247,6 +1295,10 @@ function Developer({ page, setPage, students, user, goCourse }) {
       setSaving(false);
     }
   };
+
+  if (page === 'control') {
+    return <DeveloperControl token={token} />;
+  }
 
   if (page === 'users') {
     return (
@@ -1322,10 +1374,10 @@ function Developer({ page, setPage, students, user, goCourse }) {
       <>
         <Heading tag="PLATFORM HEALTH" title="Platform reports" subtitle="High-level usage signals for the platform." />
         <div className="stats-grid">
-          <Stat icon={Users} label="Registered users" value="128" note="Demo platform total" />
+          <Stat icon={Users} label="Registered users" value="—" note="See control room" />
           <Stat icon={BookOpen} label="Subjects" value={catalogue.total} note="Live catalogue total" />
-          <Stat icon={Activity} label="Learning activities" value="486" note="Sample activity records" />
-          <Stat icon={ChartNoAxesCombined} label="Average completion" value="71%" note="Active learners" />
+          <Stat icon={Activity} label="Learning activities" value="—" note="From real records" />
+          <Stat icon={ChartNoAxesCombined} label="Average completion" value="—" note="From real attempts" />
         </div>
         <section className="panel">
           <h2>Platform activity</h2>
@@ -1341,10 +1393,10 @@ function Developer({ page, setPage, students, user, goCourse }) {
     <>
       <Heading tag="DEVELOPER CONSOLE" title="Platform overview" subtitle="Manage the learning catalogue, role access and platform health." />
       <div className="stats-grid">
-        <Stat icon={Users} label="Total users" value="128" note="Students and teachers" />
+        <Stat icon={Users} label="Total users" value="—" note="See control room" />
         <Stat icon={BookOpen} label="Subjects" value={catalogue.total} note="In the catalogue" />
         <Stat icon={ShieldCheck} label="Platform roles" value="3" note="Developer · Teacher · Student" />
-        <Stat icon={Activity} label="Learning activity" value="486" note="Sample events" />
+        <Stat icon={Activity} label="Learning activity" value="—" note="From real records" />
       </div>
       <div className="two-col">
         <section className="panel">
@@ -1553,6 +1605,7 @@ function Portal() {
   const nav = portalFor(role);
   const segments = pathname.split('/').filter(Boolean);
   const isCourseOutline = segments[1] === 'courses' && Boolean(segments[2]);
+  const isCoursePlayer = segments[1] === 'player' && Boolean(segments[2]);
   const isSyllabus = segments[1] === 'syllabus' && Boolean(segments[2]) && Boolean(segments[3]);
   // One unit of that syllabus: /syllabus/:trackId/:subjectId/unit/:index
   const isUnitVideos =
@@ -1560,10 +1613,12 @@ function Portal() {
   const page = segments[1] || 'overview';
   const allowed =
     segments[0] === role &&
-    (isCourseOutline || isUnitVideos || isSyllabus || isPortalPage(role, page));
+    (isCourseOutline || isCoursePlayer || isUnitVideos || isSyllabus || isPortalPage(role, page));
   const title = isCourseOutline
     ? 'Course outline'
-    : isUnitVideos
+    : isCoursePlayer
+      ? 'Course player'
+      : isUnitVideos
       ? 'Unit videos'
       : isSyllabus
         ? 'Syllabus'
@@ -1707,7 +1762,9 @@ function Portal() {
             </div>
           )}
           {isCourseOutline ? (
-            <CourseDetail courseId={segments[2]} onBack={() => setPage('subjects')} />
+            <CourseDetail courseId={segments[2]} onBack={() => setPage('courses')} />
+          ) : isCoursePlayer ? (
+            <CoursePlayer courseId={segments[2]} token={token} onBack={() => setPage('courses')} />
           ) : isUnitVideos ? (
             <UnitVideos
               trackId={segments[2]}
@@ -1747,9 +1804,9 @@ function Portal() {
               goSyllabus={goSyllabus}
             />
           ) : role === 'teacher' ? (
-            <Teacher page={page} setPage={setPage} user={user} students={demoStudents} goCourse={goCourse} />
+            <Teacher page={page} setPage={setPage} user={user} token={token} students={demoStudents} goCourse={goCourse} />
           ) : (
-            <Developer page={page} setPage={setPage} students={demoStudents} user={user} goCourse={goCourse} />
+            <Developer page={page} setPage={setPage} token={token} students={demoStudents} user={user} goCourse={goCourse} />
           )}
           <footer>© 2026 Learn Hunt <span>Catalogue data comes from the Learn Hunt API</span></footer>
         </div>
@@ -1761,6 +1818,7 @@ function Portal() {
 function App() {
   return (
     <Routes>
+      <Route path="/" element={<Landing />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/*" element={<RequireAuth><Portal /></RequireAuth>} />

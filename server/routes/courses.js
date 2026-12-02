@@ -38,7 +38,8 @@ function serializeSection(section, index, lessonsBefore) {
       courseNumber: lessonsBefore + lessonIndex + 1,
       title: lesson.title,
       content: lesson.content,
-      durationMinutes: lesson.durationMinutes
+      durationMinutes: lesson.durationMinutes,
+      videoId: lesson.videoId || ''
     }))
   };
 }
@@ -75,6 +76,7 @@ function serializeCourse(course, { detail = false } = {}) {
     subject: String(course.subject),
     teacher: String(course.teacher),
     published: course.published,
+    cover: course.cover,
     ...totals,
     createdAt: course.createdAt,
     updatedAt: course.updatedAt
@@ -144,6 +146,12 @@ async function listCourses(req, res, subjectId = null) {
     const published = String(req.query.published).trim().toLowerCase();
     if (published !== 'true' && published !== 'false') errors.push('Published must be true or false.');
     else filter.published = published === 'true';
+  }
+
+  if (req.query.teacher !== undefined) {
+    if (req.query.teacher === 'me') filter.teacher = req.user.id;
+    else if (mongoose.isValidObjectId(req.query.teacher)) filter.teacher = req.query.teacher;
+    else errors.push('Teacher filter must be me or a valid id.');
   }
 
   if (errors.length || pageErrors.length) {
@@ -250,4 +258,131 @@ courseRouter.post('/:id/sections/:sectionId/lessons', loadCourse, run(async (req
     message: `Lesson ${savedSection.lessons.length} added`,
     course: serializeCourse(req.course, { detail: true })
   });
+}));
+
+// ---- Course content management (teacher / developer) --------------------------
+
+courseRouter.patch('/:id/sections/:sectionId', loadCourse, run(async (req, res) => {
+  if (!canManage(req.course, req.user)) return res.status(403).json(COURSE_FORBIDDEN);
+  const section = req.course.sections.id(req.params.sectionId);
+  if (!section) return res.status(404).json(SECTION_NOT_FOUND);
+  const title = String(req.body?.title || '').trim();
+  if (title.length < 2 || title.length > 100) {
+    return res.status(400).json({ success: false, message: 'Section title must be 2–100 characters.' });
+  }
+  section.title = title;
+  await req.course.save();
+  return res.status(200).json({ success: true, message: 'Section updated', course: serializeCourse(req.course, { detail: true }) });
+}));
+
+courseRouter.delete('/:id/sections/:sectionId', loadCourse, run(async (req, res) => {
+  if (!canManage(req.course, req.user)) return res.status(403).json(COURSE_FORBIDDEN);
+  const section = req.course.sections.id(req.params.sectionId);
+  if (!section) return res.status(404).json(SECTION_NOT_FOUND);
+  section.deleteOne();
+  await req.course.save();
+  return res.status(200).json({ success: true, message: 'Section removed', course: serializeCourse(req.course, { detail: true }) });
+}));
+
+courseRouter.patch('/:id/sections/:sectionId/lessons/:lessonId', loadCourse, run(async (req, res) => {
+  if (!canManage(req.course, req.user)) return res.status(403).json(COURSE_FORBIDDEN);
+  const section = req.course.sections.id(req.params.sectionId);
+  if (!section) return res.status(404).json(SECTION_NOT_FOUND);
+  const lesson = section.lessons.id(req.params.lessonId);
+  if (!lesson) return res.status(404).json({ success: false, message: 'Lesson not found.' });
+
+  // Fields are validated individually below.
+  if (req.body?.title !== undefined) {
+    const title = String(req.body.title).trim();
+    if (title.length < 2 || title.length > 140) {
+      return res.status(400).json({ success: false, message: 'Lesson title must be 2–140 characters.' });
+    }
+    lesson.title = title;
+  }
+  if (req.body?.content !== undefined) lesson.content = String(req.body.content).trim().slice(0, 2000);
+  if (req.body?.durationMinutes !== undefined) {
+    const minutes = Number(req.body.durationMinutes);
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 600) {
+      return res.status(400).json({ success: false, message: 'Lesson duration must be a whole number of minutes between 0 and 600.' });
+    }
+    lesson.durationMinutes = minutes;
+  }
+  if (req.body?.videoId !== undefined) {
+    const raw = String(req.body.videoId || '').trim();
+    let parsed = raw;
+    if (raw && !/^[A-Za-z0-9_-]{11}$/.test(raw)) {
+      try {
+        const url = new URL(raw);
+        const host = url.hostname.replace(/^www\./, '').replace(/^m\./, '');
+        if (host === 'youtu.be') parsed = url.pathname.slice(1).split('/')[0];
+        else if (host.endsWith('youtube.com')) {
+          const v = url.searchParams.get('v');
+          if (v) parsed = v;
+          else {
+            const parts = url.pathname.split('/').filter(Boolean);
+            if (['embed', 'shorts', 'live'].includes(parts[0])) parsed = parts[1];
+          }
+        }
+      } catch {
+        parsed = raw;
+      }
+    }
+    if (parsed && !/^[A-Za-z0-9_-]{11}$/.test(parsed)) {
+      return res.status(400).json({ success: false, message: 'A lesson video must be a YouTube link or an 11-character video id.' });
+    }
+    lesson.videoId = parsed;
+  }
+  await req.course.save();
+  return res.status(200).json({ success: true, message: 'Lesson updated', course: serializeCourse(req.course, { detail: true }) });
+}));
+
+courseRouter.delete('/:id/sections/:sectionId/lessons/:lessonId', loadCourse, run(async (req, res) => {
+  if (!canManage(req.course, req.user)) return res.status(403).json(COURSE_FORBIDDEN);
+  const section = req.course.sections.id(req.params.sectionId);
+  if (!section) return res.status(404).json(SECTION_NOT_FOUND);
+  const lesson = section.lessons.id(req.params.lessonId);
+  if (!lesson) return res.status(404).json({ success: false, message: 'Lesson not found.' });
+  lesson.deleteOne();
+  await req.course.save();
+  return res.status(200).json({ success: true, message: 'Lesson removed', course: serializeCourse(req.course, { detail: true }) });
+}));
+
+courseRouter.post('/:id/reorder', loadCourse, run(async (req, res) => {
+  if (!canManage(req.course, req.user)) return res.status(403).json(COURSE_FORBIDDEN);
+  const sectionOrder = Array.isArray(req.body?.sectionIds) ? req.body.sectionIds : null;
+  if (sectionOrder) {
+    const byId = new Map(req.course.sections.map(section => [String(section.id), section]));
+    const reordered = [];
+    for (const id of sectionOrder) {
+      const section = byId.get(String(id));
+      if (section) reordered.push(section);
+    }
+    if (reordered.length !== req.course.sections.length) {
+      return res.status(400).json({ success: false, message: 'Section order must include every section.' });
+    }
+    req.course.sections = reordered;
+    await req.course.save();
+    return res.status(200).json({ success: true, message: 'Sections reordered', course: serializeCourse(req.course, { detail: true }) });
+  }
+  return res.status(400).json({ success: false, message: 'Provide sectionIds to reorder.' });
+}));
+
+courseRouter.post('/:id/sections/:sectionId/reorder-lessons', loadCourse, run(async (req, res) => {
+  if (!canManage(req.course, req.user)) return res.status(403).json(COURSE_FORBIDDEN);
+  const section = req.course.sections.id(req.params.sectionId);
+  if (!section) return res.status(404).json(SECTION_NOT_FOUND);
+  const lessonIds = Array.isArray(req.body?.lessonIds) ? req.body.lessonIds : null;
+  if (!lessonIds) return res.status(400).json({ success: false, message: 'Provide lessonIds to reorder.' });
+  const byId = new Map(section.lessons.map(lesson => [String(lesson.id), lesson]));
+  const reordered = [];
+  for (const id of lessonIds) {
+    const lesson = byId.get(String(id));
+    if (lesson) reordered.push(lesson);
+  }
+  if (reordered.length !== section.lessons.length) {
+    return res.status(400).json({ success: false, message: 'Lesson order must include every lesson.' });
+  }
+  section.lessons = reordered;
+  await req.course.save();
+  return res.status(200).json({ success: true, message: 'Lessons reordered', course: serializeCourse(req.course, { detail: true }) });
 }));

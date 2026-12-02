@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
-import { prewarmChapter } from '../lib/chapterPack.js';
 import { getTrack } from '../data/curriculum.js';
 
 // Mounted at /api/study — the signed-in student's chosen subjects, class picks and
@@ -149,11 +148,7 @@ router.put('/', run(async (req, res) => {
   const alreadyWatched = new Set(
     (before?.study?.progress?.activities || []).map(item => item?.videoId).filter(Boolean)
   );
-  const fresh = study.activities.find(
-    item => item.type === 'video' && item.videoId && item.chapter && !alreadyWatched.has(item.videoId)
-  );
-  // Writing the chapter now means its quiz and assignment open without a spinner.
-  if (fresh) prewarmChapter(fresh.subject, fresh.chapter, fresh.title);
+  // A newly watched lesson is worth an achievement check; no AI prewarming remains.
 
   return res.status(200).json({ success: true, message: 'Your study setup is saved.', study });
 }));

@@ -2,28 +2,45 @@ import {
   BookOpen,
   ChartNoAxesCombined,
   ClipboardCheck,
+  GraduationCap,
   LayoutDashboard,
   Search,
-  Users
+  Users,
+  Bell,
+  Trophy,
+  Layers,
+  BookMarked,
+  Megaphone,
+  ShieldCheck
 } from 'lucide-react';
 
 export const PORTALS = {
   student: [
     ['overview', 'Overview', LayoutDashboard],
+    ['courses', 'My courses', GraduationCap],
     ['subjects', 'My subjects', BookOpen],
     ['discover', 'Explore subjects', Search],
-    ['progress', 'My progress', ChartNoAxesCombined]
+    ['assessments', 'Assessments', ClipboardCheck],
+    ['analytics', 'Progress', ChartNoAxesCombined],
+    ['achievements', 'Achievements', Trophy],
+    ['flashcards', 'Revision deck', BookMarked],
+    ['inbox', 'Inbox', Bell]
   ],
   teacher: [
     ['overview', 'Overview', LayoutDashboard],
     ['subjects', 'My subjects', BookOpen],
+    ['courses', 'Course builder', Layers],
     ['assessments', 'Assessments', ClipboardCheck],
-    ['students', 'Students', Users]
+    ['review', 'Submissions', ClipboardCheck],
+    ['students', 'Students', Users],
+    ['announcements', 'Announcements', Megaphone],
+    ['analytics', 'Analytics', ChartNoAxesCombined]
   ],
   developer: [
     ['overview', 'Overview', LayoutDashboard],
     ['subjects', 'Subject catalogue', BookOpen],
     ['users', 'User management', Users],
+    ['control', 'Control room', ShieldCheck],
     ['reports', 'Platform reports', ChartNoAxesCombined]
   ]
 };
@@ -32,7 +49,6 @@ export function portalFor(role) {
   return PORTALS[role] || PORTALS.student;
 }
 
-// Full-screen screens opened from another page, so they are routable but not in the sidebar.
 const HIDDEN_PAGES = {
   student: [
     { id: 'account', label: 'Your account' },
@@ -40,7 +56,11 @@ const HIDDEN_PAGES = {
     { id: 'classes', label: 'Browse courses' },
     { id: 'videos', label: 'Videos completed' },
     { id: 'quizzes', label: 'Quizzes' },
-    { id: 'assignments', label: 'Assignments' }
+    { id: 'assignments', label: 'Assignments' },
+    { id: 'courseplayer', label: 'Course player' }
+  ],
+  teacher: [
+    { id: 'courseeditor', label: 'Course editor' }
   ]
 };
 

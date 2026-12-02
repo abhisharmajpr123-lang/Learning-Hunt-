@@ -56,7 +56,7 @@ export function validateSectionInput({ title } = {}) {
   return { errors, clean: { title: cleanTitle } };
 }
 
-export function validateLesson({ title, content, durationMinutes } = {}) {
+export function validateLesson({ title, content, durationMinutes, videoId } = {}) {
   const errors = [];
   const clean = {};
 
@@ -79,10 +79,37 @@ export function validateLesson({ title, content, durationMinutes } = {}) {
     }
   }
 
+  if (videoId !== undefined) {
+    const raw = String(videoId || '').trim();
+    let parsed = raw;
+    if (raw && !/^[A-Za-z0-9_-]{11}$/.test(raw)) {
+      try {
+        const url = new URL(raw);
+        const host = url.hostname.replace(/^www\./, '').replace(/^m\./, '');
+        if (host === 'youtu.be') parsed = url.pathname.slice(1).split('/')[0];
+        else if (host.endsWith('youtube.com')) {
+          const v = url.searchParams.get('v');
+          if (v) parsed = v;
+          else {
+            const parts = url.pathname.split('/').filter(Boolean);
+            if (['embed', 'shorts', 'live'].includes(parts[0])) parsed = parts[1];
+          }
+        }
+      } catch {
+        parsed = raw;
+      }
+    }
+    if (parsed && !/^[A-Za-z0-9_-]{11}$/.test(parsed)) {
+      errors.push('A lesson video must be a YouTube link or an 11-character video id.');
+    } else {
+      clean.videoId = parsed;
+    }
+  }
+
   return { errors, clean };
 }
 
-export function validateCourse({ title, description, level, published, sections } = {}, { partial = false } = {}) {
+export function validateCourse({ title, description, level, published, sections, cover } = {}, { partial = false } = {}) {
   const errors = [];
   const clean = {};
 
@@ -107,6 +134,13 @@ export function validateCourse({ title, description, level, published, sections 
   if (published !== undefined) {
     if (typeof published !== 'boolean') errors.push('Published must be true or false.');
     else clean.published = published;
+  }
+
+  if (cover !== undefined) {
+    const COVERS = new Set(['violet', 'amber', 'lime', 'rose', 'cyan', 'slate']);
+    const cleanCover = String(cover).trim().toLowerCase();
+    if (!COVERS.has(cleanCover)) errors.push('Cover must be violet, amber, lime, rose, cyan or slate.');
+    else clean.cover = cleanCover;
   }
 
   if (sections !== undefined) {
