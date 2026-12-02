@@ -165,22 +165,6 @@ async function askOnce(provider, system, prompt, temperature) {
 }
 
 /** The model's reply text, or null when no provider could answer within the budget. */
-/** One tiny request per provider, so a failing chain can be seen provider by provider. */
-export async function probeProviders() {
-  return Promise.all(
-    providerList().map(async provider => {
-      const started = Date.now();
-      const result = await askOnce(provider, 'Reply in one word.', 'Say ready.', 0);
-      return {
-        provider: provider.name,
-        model: provider.model || '(default)',
-        status: result.ok ? 'ok' : result.status || result.error || 'failed',
-        ms: Date.now() - started
-      };
-    })
-  );
-}
-
 export async function askModel(system, prompt, { temperature = 0.8 } = {}) {
   const started = Date.now();
   const failures = [];

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { getQuiz } from '../lib/quiz.js';
 import { prewarmChapter } from '../lib/chapterPack.js';
-import { modelFailure, probeProviders } from '../lib/model.js';
+import { modelFailure } from '../lib/model.js';
 
 // Mounted at /api/quizzes — practice questions for the lesson a student watched.
 const router = Router();
@@ -34,16 +34,6 @@ router.post('/warm', (req, res) => {
     success: true,
     message: 'Writing this chapter’s quiz and assignment.'
   });
-});
-
-// Diagnosing a quiet provider needs the answer from the server's own address.
-router.get('/model-check', async (req, res, next) => {
-  if (!req.get('x-model-debug')) return res.status(404).json({ success: false, message: 'Not found.' });
-  try {
-    return res.status(200).json({ success: true, providers: await probeProviders() });
-  } catch (error) {
-    return next(error);
-  }
 });
 
 router.get('/', (req, res, next) => {
