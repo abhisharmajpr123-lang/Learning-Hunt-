@@ -1,6 +1,10 @@
-# Learn Hunt — MongoDB schema (Day 2)
+# Learn Hunt — MongoDB schema
 
-Proposed backend schema for MongoDB + Mongoose. The React demo currently uses local sample data; these collections are not connected.
+This is the data model behind Learn Hunt. Three collections are live and served by the connected API in `server/`: `users`, `subjects` and `courses` (a course embeds its sections and lessons). The remaining tables below describe planned milestones and are not created yet.
+
+The field tables show the target shape of each collection rather than a line-by-line copy of the Mongoose models: the live `User` model keeps the hash in `password` (`select: false`), `Subject` uses `teacher` and `published` instead of `teacherIds` and `status`, and lesson order comes from array position inside a section.
+
+A student's subject selection is not a separate collection: the chosen subjects and class picks are stored on the user record and read/written through `GET`/`PUT /api/study`, together with the activity feed, XP, streak and daily counters.
 
 ## Principles
 - Three explicit roles: `developer`, `teacher`, `student`.
