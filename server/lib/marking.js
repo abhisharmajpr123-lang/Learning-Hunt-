@@ -23,8 +23,8 @@ export async function markAnswer(assignment, answer) {
     '{"marks":8,"feedback":"..."}'
   ].join('\n');
 
-  const content = await askModel(SYSTEM, prompt, { temperature: 0.2 });
-  const data = parseJson(content);
+  const reply = await askModel(SYSTEM, prompt, { temperature: 0.2 });
+  const data = parseJson(reply?.text);
   const marks = Number(data?.marks);
   if (!Number.isFinite(marks)) return null;
 

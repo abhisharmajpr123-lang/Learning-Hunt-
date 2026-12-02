@@ -3,14 +3,21 @@ import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { clearQuizCache } from '../lib/quiz.js';
+import { MODEL_PROVIDERS } from '../lib/model.js';
 
 process.env.JWT_SECRET = 'integration-test-secret-that-is-long-enough';
 process.env.JWT_EXPIRES_IN = '1h';
-// Only the provider this file stubs: a failover provider would reach the internet.
-process.env.MODEL_PROVIDERS = 'pollinations';
 
 const PASSWORD = 'StrongPass123';
-const GENERATE_URL = 'https://text.pollinations.ai/openai';
+// Every provider is answered here, so a fallback never reaches the internet.
+const PROVIDER_HOSTS = new Set(MODEL_PROVIDERS.map(provider => new URL(provider.url).host));
+const isProvider = input => {
+  try {
+    return PROVIDER_HOSTS.has(new URL(String(input)).host);
+  } catch {
+    return false;
+  }
+};
 
 let mongo;
 let server;
@@ -71,7 +78,7 @@ const quizPath = (subject, topic) =>
 before(async () => {
   realFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
-    if (String(input).startsWith(GENERATE_URL)) {
+    if (isProvider(input)) {
       providerCalls += 1;
       prompts.push(JSON.parse(init.body).messages.at(-1).content);
       const next = queue.shift();
@@ -122,7 +129,7 @@ test('the quiz asks about the watched chapter, not general knowledge', async () 
   assert.equal(status, 200);
   assert.equal(body.topic, 'A Letter to God');
   assert.equal(body.subject, 'English');
-  assert.equal(body.source, 'https://pollinations.ai/');
+  assert.equal(body.source, MODEL_PROVIDERS[0].source);
   // The chapter, not a subject theme, is what the model was asked about.
   assert.match(prompts[0], /A Letter to God/);
   assert.match(prompts[0], /English/);

@@ -3,8 +3,6 @@
 // other way round) costs no extra waiting.
 import { loadChapter, clearChapterCache } from './chapterPack.js';
 
-const SOURCE = 'https://pollinations.ai/';
-
 const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 
 /** Null means no brief could be written, so the page can say so and offer a retry. */
@@ -17,7 +15,7 @@ export async function getAssignment(subject, topic, lessonTitle = '') {
     topic: clean(topic).slice(0, 120),
     lessonTitle: clean(lessonTitle).slice(0, 120),
     ...pack.assignment,
-    source: SOURCE
+    source: pack.source || ''
   };
 }
 

@@ -20,6 +20,12 @@ const inFlight = new Map();
 
 const clean = text => String(text ?? '').replace(/\s+/g, ' ').trim();
 
+// Chapters stored before a chapter recorded its provider all say "pollinations", so
+// they credit nothing rather than a service that may not have written them.
+const LEGACY_SOURCE = 'https://pollinations.ai/';
+const creditFor = source =>
+  String(source || '') === LEGACY_SOURCE ? '' : String(source || '');
+
 const packKey = (subject, topic, lesson) =>
   [clean(subject), clean(topic), clean(lesson)].join('|').toLowerCase();
 
@@ -127,7 +133,8 @@ async function readStored(key) {
     if (!row) return null;
     return {
       questions: Array.isArray(row.questions) ? row.questions : [],
-      assignment: row.assignment?.task ? row.assignment : null
+      assignment: row.assignment?.task ? row.assignment : null,
+      source: creditFor(row.source)
     };
   } catch {
     // A database hiccup must not stop work the model can still write.
@@ -184,7 +191,7 @@ export async function loadChapter(kind, subject, topic, lesson = '') {
   if (!cleanTopic) return null;
 
   const key = packKey(cleanSubject, cleanTopic, cleanLesson);
-  const pack = getCached(key) || (await readStored(key)) || { questions: [], assignment: null };
+  const pack = getCached(key) || (await readStored(key)) || { questions: [], assignment: null, source: '' };
   remember(key, pack);
 
   const ready = p => (kind === 'quiz' ? p.questions.length >= QUIZ_LENGTH : Boolean(p.assignment));
@@ -197,6 +204,7 @@ export async function loadChapter(kind, subject, topic, lesson = '') {
     const questions = [...pack.questions];
     const seen = new Set(questions.map(item => item.question.toLowerCase()));
     let assignment = pack.assignment;
+    let source = pack.source || '';
     const rounds = kind === 'quiz' ? MAX_ROUNDS : 1;
 
     for (let round = 0; round < rounds; round += 1) {
@@ -217,9 +225,10 @@ export async function loadChapter(kind, subject, topic, lesson = '') {
         assignment: needAssignment || emptyChapter
       };
 
-      const content = await askModel(SYSTEM, promptFor(cleanSubject, cleanTopic, cleanLesson, want));
-      if (!content) continue;
-      const data = parseJson(content);
+      const reply = await askModel(SYSTEM, promptFor(cleanSubject, cleanTopic, cleanLesson, want));
+      if (!reply) continue;
+      source = reply.source || source;
+      const data = parseJson(reply.text);
 
       for (const item of readQuestions(data)) {
         const id = item.question.toLowerCase();
@@ -236,7 +245,7 @@ export async function loadChapter(kind, subject, topic, lesson = '') {
       subject: cleanSubject,
       topic: cleanTopic,
       lessonTitle: cleanLesson,
-      source: 'https://pollinations.ai/'
+      source
     };
     if (drafted.questions.length || drafted.assignment) {
       remember(key, drafted);

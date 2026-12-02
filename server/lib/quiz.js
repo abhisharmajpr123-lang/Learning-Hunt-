@@ -15,7 +15,7 @@ function present(pack) {
   return {
     subject: pack.subject,
     topic: pack.topic,
-    source: pack.source,
+    source: pack.source || '',
     questions: shuffle(pack.questions)
       .slice(0, QUIZ_LENGTH)
       .map((item, position) => {

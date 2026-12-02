@@ -3,15 +3,22 @@ import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { clearAssignmentCache } from '../lib/assignments.js';
+import { MODEL_PROVIDERS } from '../lib/model.js';
 import Submission from '../models/Submission.js';
 
 process.env.JWT_SECRET = 'integration-test-secret-that-is-long-enough';
 process.env.JWT_EXPIRES_IN = '1h';
-// Only the provider this file stubs: a failover provider would reach the internet.
-process.env.MODEL_PROVIDERS = 'pollinations';
 
 const PASSWORD = 'StrongPass123';
-const GENERATE_URL = 'https://text.pollinations.ai/openai';
+// Every provider is answered here, so a fallback never reaches the internet.
+const PROVIDER_HOSTS = new Set(MODEL_PROVIDERS.map(provider => new URL(provider.url).host));
+const isProvider = input => {
+  try {
+    return PROVIDER_HOSTS.has(new URL(String(input)).host);
+  } catch {
+    return false;
+  }
+};
 const VIDEO = "Newton's Laws of Motion — Class 9 Physics";
 
 let mongo;
@@ -85,7 +92,7 @@ const submitBody = overrides => ({
 before(async () => {
   realFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
-    if (String(input).startsWith(GENERATE_URL)) {
+    if (isProvider(input)) {
       providerCalls += 1;
       const prompt = JSON.parse(init.body).messages.at(-1).content;
       prompts.push(prompt);
@@ -141,7 +148,7 @@ test('the assignment is written for the watched chapter and subject', async () =
   assert.equal(body.title, BRIEF.title);
   assert.equal(body.reading, BRIEF.reading);
   assert.equal(body.task, BRIEF.task);
-  assert.equal(body.source, 'https://pollinations.ai/');
+  assert.equal(body.source, MODEL_PROVIDERS[0].source);
 
   // The chapter, its subject and the finished video all reach the model.
   assert.match(prompts[0], /Chapter: Laws of Motion/);

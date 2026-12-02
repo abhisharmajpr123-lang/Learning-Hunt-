@@ -2,34 +2,46 @@
 // chapter assignments. There is no single provider that can be relied on: each free
 // tier has its own per-IP quota, so a chapter is written by whichever provider answers
 // first and the next one takes over when one is used up.
-const OVH = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
-// Each free tier counts against the caller's address, and OVH counts per model, so a
-// busy model on a shared host still leaves the others free.
-const PROVIDERS = [
-  { name: 'kilo', url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions', model: 'kilo-auto/free' },
-  { name: 'pollinations', url: 'https://text.pollinations.ai/openai', model: 'openai' },
-  { name: 'ovh', url: OVH, model: 'gpt-oss-120b' },
-  { name: 'apiaifree', url: 'https://api.apiaifree.com/v1/chat/completions', model: 'free-ai' },
+const OVH_URL = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
+
+/**
+ * The providers to try, in order, and what a chapter written by each one is credited
+ * to. OVH counts its free lane per model, so each of its models is its own entry.
+ */
+export const MODEL_PROVIDERS = [
+  {
+    name: 'kilo',
+    url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+    model: 'kilo-auto/free',
+    source: 'https://kilo.ai/'
+  },
+  {
+    name: 'pollinations',
+    url: 'https://text.pollinations.ai/openai',
+    model: 'openai',
+    source: 'https://pollinations.ai/'
+  },
+  { name: 'ovh', url: OVH_URL, model: 'gpt-oss-120b', source: 'https://www.ovhcloud.com/' },
+  {
+    name: 'apiaifree',
+    url: 'https://api.apiaifree.com/v1/chat/completions',
+    model: 'free-ai',
+    source: 'https://apiaifree.com/'
+  },
   {
     name: 'blockrun',
     url: 'https://blockrun.ai/api/v1/chat/completions',
-    model: 'nvidia/gpt-oss-120b'
+    model: 'nvidia/gpt-oss-120b',
+    source: 'https://blockrun.ai/'
   },
-  { name: 'ovh', url: OVH, model: 'Meta-Llama-3_3-70B-Instruct' },
-  { name: 'ovh', url: OVH, model: 'gpt-oss-20b' }
+  {
+    name: 'ovh',
+    url: OVH_URL,
+    model: 'Meta-Llama-3_3-70B-Instruct',
+    source: 'https://www.ovhcloud.com/'
+  },
+  { name: 'ovh', url: OVH_URL, model: 'gpt-oss-20b', source: 'https://www.ovhcloud.com/' }
 ];
-
-// A provider of your own goes first. Any OpenAI-compatible endpoint works; its key is
-// optional because the free providers above need none.
-const CUSTOM = {
-  name: 'configured',
-  url: process.env.MODEL_PROVIDER_URL || '',
-  model: process.env.MODEL_PROVIDER_MODEL || '',
-  key: process.env.MODEL_PROVIDER_KEY || ''
-};
-
-// A Pollinations secret key lifts that provider's per-IP free cap when one is set.
-const POLLINATIONS_KEY = process.env.POLLINATIONS_TOKEN || process.env.POLLINATIONS_API_KEY || '';
 
 // One reply is worth waiting a minute for; a whole chapter must not take longer.
 const CALL_TIMEOUT = 30000;
@@ -37,43 +49,9 @@ const TOTAL_BUDGET = 80000;
 // Waiting only makes sense when the provider names a short wait for this address.
 const RATE_LIMIT_MAX_WAIT = 20000;
 const RATE_WAIT = 45000;
-const TRANSIENT_WAIT = 3000;
 const MAX_PASSES = 2;
 
-// Why the last reply failed, so the caller can say something true about it.
-let lastFailure = null;
-
-/** A short, ASCII-only description of the last model failure. */
-export function modelFailure() {
-  if (!lastFailure) return '';
-  return String(lastFailure.detail || lastFailure.error || '')
-    .replace(/[^\x20-\x7E]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 240);
-}
-
-function note(failure) {
-  lastFailure = { ...failure, at: new Date().toISOString() };
-  console.error('[model]', String(lastFailure.detail || lastFailure.error || '').slice(0, 300));
-}
-
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-/**
- * The providers to try, in order. MODEL_PROVIDERS names the ones to use, so a test can
- * pin the list to the one it stubs instead of reaching the internet.
- */
-function providerList() {
-  const chosen = String(process.env.MODEL_PROVIDERS || '')
-    .split(',')
-    .map(name => name.trim().toLowerCase())
-    .filter(Boolean);
-
-  const list = CUSTOM.url ? [CUSTOM, ...PROVIDERS] : [...PROVIDERS];
-  if (!chosen.length) return list;
-  return list.filter(provider => chosen.includes(provider.name));
-}
 
 /** How long a Retry-After header asks for, in ms; 0 when it is missing or unusable. */
 function waitFromHeader(value) {
@@ -108,14 +86,10 @@ function waitFromBody(body) {
 
 /**
  * One request to one provider. `wait` is how long that provider asks this address to
- * wait before it will answer; `broken` means it failed for a reason a retry will not
- * change, so the next provider should be tried at once.
+ * wait before it will answer; without one it failed for a reason a retry will not
+ * change, so the next provider is asked at once.
  */
 async function askOnce(provider, system, prompt, temperature) {
-  const headers = { 'Content-Type': 'application/json', Accept: 'application/json' };
-  const key = provider.key || (provider.name === 'pollinations' ? POLLINATIONS_KEY : '');
-  if (key) headers.Authorization = `Bearer ${key}`;
-
   const payload = {
     messages: [
       { role: 'system', content: system },
@@ -129,42 +103,37 @@ async function askOnce(provider, system, prompt, temperature) {
   try {
     response = await fetch(provider.url, {
       method: 'POST',
-      headers,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(CALL_TIMEOUT)
     });
   } catch (error) {
-    return { ok: false, name: provider.name, error: error?.name, detail: error?.message };
+    return { ok: false, name: provider.name, reason: `${provider.name} ${error?.name || 'failed'}` };
   }
 
   if (response.ok) {
     try {
       const data = await response.json();
-      const content = data?.choices?.[0]?.message?.content;
-      return { ok: true, content: typeof content === 'string' ? content : '' };
-    } catch (error) {
-      return { ok: false, name: provider.name, status: response.status, error: 'unreadable reply' };
+      const text = data?.choices?.[0]?.message?.content;
+      return { ok: true, text: typeof text === 'string' ? text : '' };
+    } catch {
+      return { ok: false, name: provider.name, reason: `${provider.name} unreadable reply` };
     }
   }
 
   const body = await response.text().catch(() => '');
-  const status = response.status;
   const wait =
-    status === 402 || status === 429
+    response.status === 402 || response.status === 429
       ? waitFromHeader(response.headers.get('retry-after')) || waitFromBody(body) || RATE_WAIT
       : 0;
 
-  return {
-    ok: false,
-    name: provider.name,
-    status,
-    detail: `${provider.name} ${status}`,
-    body: body.slice(0, 200),
-    wait
-  };
+  return { ok: false, name: provider.name, reason: `${provider.name} ${response.status}`, wait };
 }
 
-/** The model's reply text, or null when no provider could answer within the budget. */
+/**
+ * The model's reply and the provider that wrote it, or null when none could answer
+ * within the budget.
+ */
 export async function askModel(system, prompt, { temperature = 0.8 } = {}) {
   const started = Date.now();
   const failures = [];
@@ -178,12 +147,12 @@ export async function askModel(system, prompt, { temperature = 0.8 } = {}) {
     }
 
     let shortestWait = 0;
-    for (const provider of providerList()) {
+    for (const provider of MODEL_PROVIDERS) {
       if (Date.now() - started > TOTAL_BUDGET) break;
       const result = await askOnce(provider, system, prompt, temperature);
-      if (result.ok) return result.content;
+      if (result.ok) return { text: result.text, source: provider.source };
 
-      failures.push(result.detail || `${provider.name} ${result.error || 'failed'}`);
+      failures.push(result.reason);
       if (result.wait && (!shortestWait || result.wait < shortestWait)) shortestWait = result.wait;
     }
 
@@ -191,7 +160,7 @@ export async function askModel(system, prompt, { temperature = 0.8 } = {}) {
     waitMs = shortestWait;
   }
 
-  note({ error: 'every provider failed', detail: failures.join(', ') || 'no provider answered' });
+  console.error('[model] no provider answered:', failures.join(', ') || 'none tried');
   return null;
 }
 

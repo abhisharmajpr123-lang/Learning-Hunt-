@@ -1,13 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { askModel, MODEL_PROVIDERS } from '../lib/model.js';
 
-// Only these two providers are exercised, so nothing here reaches the internet.
-process.env.MODEL_PROVIDERS = 'pollinations,ovh';
-
-const { askModel, modelFailure } = await import('../lib/model.js');
-
-const POLLINATIONS = 'text.pollinations.ai';
-const OVH = 'oai.endpoints.kepler.ai.cloud.ovh.net';
+// Only the providers stubbed below are ever asked, so nothing here reaches the internet.
+const [first, second] = MODEL_PROVIDERS;
+const hostOf = provider => new URL(provider.url).host;
 
 const completion = content =>
   new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content } }] }), {
@@ -15,72 +12,85 @@ const completion = content =>
     headers: { 'content-type': 'application/json' }
   });
 
-/** Replace fetch with the given per-host replies and count the calls. */
+const failure = status => () => new Response('boom', { status });
+
+/** Replace fetch with the reply given for each provider host, and record the calls. */
 function stubFetch(replies) {
   const realFetch = globalThis.fetch;
   const calls = [];
-  globalThis.fetch = async (input, init) => {
-    const url = String(input);
-    const host = url.includes(POLLINATIONS) ? 'pollinations' : url.includes(OVH) ? 'ovh' : null;
-    calls.push(host || url);
-    const reply = host ? replies[host] : null;
-    if (!reply) throw new Error(`unexpected request to ${url}`);
+  globalThis.fetch = async input => {
+    const host = (() => {
+      try {
+        return new URL(String(input)).host;
+      } catch {
+        return String(input);
+      }
+    })();
+    calls.push(MODEL_PROVIDERS.find(provider => hostOf(provider) === host)?.name || host);
+    const reply = replies[host];
+    if (!reply) throw new Error(`unexpected request to ${input}`);
     return reply();
   };
-  return { calls, restore: () => { globalThis.fetch = realFetch; } };
+  return {
+    calls,
+    restore: () => {
+      globalThis.fetch = realFetch;
+    }
+  };
 }
 
 test('a provider that is out of free replies hands the chapter to the next one', async () => {
   const stub = stubFetch({
-    pollinations: () =>
+    [hostOf(first)]: () =>
       new Response(
         'Free limit reached: 100 replies a day per IP. It resets at 00:00 UTC, in 4 hours.',
         { status: 402, headers: { 'content-type': 'text/plain' } }
       ),
-    ovh: () => completion('{"assignment":{"title":"Motion in a Straight Line"}}')
+    [hostOf(second)]: () => completion('{"assignment":{"title":"Motion in a Straight Line"}}')
   });
 
   try {
     const reply = await askModel('Reply with JSON only.', 'Write the chapter assignment.');
-    assert.equal(reply, '{"assignment":{"title":"Motion in a Straight Line"}}');
-    assert.deepEqual(stub.calls, ['pollinations', 'ovh'], 'the used-up provider is not retried');
+    assert.equal(reply.text, '{"assignment":{"title":"Motion in a Straight Line"}}');
+    // The chapter is credited to the provider that actually wrote it.
+    assert.equal(reply.source, second.source);
+    assert.deepEqual(stub.calls, [first.name, second.name], 'the used-up provider is not retried');
   } finally {
     stub.restore();
   }
 });
 
-test('every provider failing returns null and says which ones failed', async () => {
-  const stub = stubFetch({
-    pollinations: () => new Response('boom', { status: 500 }),
-    ovh: () => new Response('too large', { status: 413 })
-  });
+test('every provider failing returns null rather than content', async () => {
+  const replies = Object.fromEntries(
+    MODEL_PROVIDERS.map(provider => [hostOf(provider), failure(500)])
+  );
+  const stub = stubFetch(replies);
 
   try {
-    const reply = await askModel('Reply with JSON only.', 'Write the chapter assignment.');
-    assert.equal(reply, null);
-    assert.match(modelFailure(), /pollinations 500/);
-    assert.match(modelFailure(), /ovh 413/);
+    assert.equal(await askModel('Reply with JSON only.', 'Write the chapter assignment.'), null);
+    assert.equal(stub.calls.length, MODEL_PROVIDERS.length, 'each provider was tried once');
   } finally {
     stub.restore();
   }
 });
 
 test('a short named wait is honoured once before giving up', async () => {
-  let pollinationsCalls = 0;
-  const stub = stubFetch({
-    pollinations: () => {
-      pollinationsCalls += 1;
-      return pollinationsCalls === 1
-        ? new Response('Please wait 1 seconds.', { status: 402 })
-        : completion('{"questions":[]}');
-    },
-    ovh: () => new Response('boom', { status: 500 })
-  });
+  let firstCalls = 0;
+  const replies = Object.fromEntries(
+    MODEL_PROVIDERS.map(provider => [hostOf(provider), failure(500)])
+  );
+  replies[hostOf(first)] = () => {
+    firstCalls += 1;
+    return firstCalls === 1
+      ? new Response('Please wait 1 seconds.', { status: 402 })
+      : completion('{"questions":[]}');
+  };
+  const stub = stubFetch(replies);
 
   try {
     const reply = await askModel('Reply with JSON only.', 'Write the chapter quiz.');
-    assert.equal(reply, '{"questions":[]}');
-    assert.equal(pollinationsCalls, 2);
+    assert.equal(reply.text, '{"questions":[]}');
+    assert.equal(firstCalls, 2);
   } finally {
     stub.restore();
   }
