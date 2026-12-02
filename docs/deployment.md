@@ -1,46 +1,83 @@
-# Deploying Learn Hunt (split deployment)
+# Deploying Learn Hunt
 
-Learn Hunt is a Vite SPA + Node/Express API + MongoDB app. Freebuff Sites (and most
-static hosts) cannot run the Node server or MongoDB, so deploy them separately.
+Learn Hunt runs as two services plus a database:
 
-## 1. MongoDB
+| Piece | Host | URL |
+| --- | --- | --- |
+| Frontend (Vite SPA) | Freebuff Sites | https://learn-hunt-dhdt5v.freebuff.site |
+| API (Node/Express) | Render, free instance, Singapore | https://learn-hunt-api.onrender.com |
+| Database | MongoDB Atlas, free M0, AWS Mumbai | `cluster0.ecac7ap.mongodb.net` |
 
-Use a free MongoDB Atlas cluster (or any MongoDB you control). Copy its connection
-string into `MONGODB_URI`.
+## How the pieces connect
 
-## 2. API (Node/Express) — Render / Railway / Fly
+The SPA is built with no hardcoded API URL. In production it calls `/api/...`
+on its own origin, and the Sites worker (`deploy/worker.js`) proxies those
+requests to the Render API. That keeps the browser on one origin, so no CORS
+configuration is needed in production and the API host is not exposed to
+clients.
 
-1. Create a web service from this repo.
-2. Build command: `npm install`
-3. Start command: `npm run server`
-4. Set environment variables:
-   - `MONGODB_URI` = your Atlas connection string
-   - `JWT_SECRET` = a random 32+ character string (`openssl rand -hex 32`)
-   - `JWT_EXPIRES_IN` = `1d` (optional)
-   - `CLIENT_ORIGIN` = your frontend origin(s), comma-separated
-     (e.g. `https://learn-hunt.vercel.app,https://your-custom-domain`)
-   - `PORT` = provided by the host (Render sets this automatically)
-5. Verify `GET /health` returns `200` with `database: "connected"`.
+`deploy/worker.js` also serves `index.html` for unknown paths, so React Router
+deep links survive a hard refresh.
 
-A Render Blueprint is included as `render.yaml`.
+Locally nothing changes: `npm run dev` still calls `http://localhost:4000`.
 
-## 3. Frontend (Vite) — Vercel / Netlify / Cloudflare Pages
+## API on Render
 
-1. Build command: `npm run build`
-2. Output directory: `dist`
-3. Set `VITE_API_URL` to your deployed API URL (no trailing slash), e.g.
-   `https://learn-hunt-api.onrender.com`
-4. SPA fallback is handled by `vercel.json` (Vercel) — for Netlify add a
-   `_redirects` file with `/* /index.html 200`.
+- Service `learn-hunt-api`, from `abhisharmajpr123-lang/Learning-Hunt-`.
+- Build command `npm install`, start command `npm run server`.
+- Health check path `/health`.
+- Environment variables: `MONGODB_URI`, `JWT_SECRET` (32+ chars),
+  `JWT_EXPIRES_IN=1d`, `CLIENT_ORIGIN`.
+- `CLIENT_ORIGIN` is only needed for direct browser access to the API (local
+  dev, or tools like curl from a browser). The deployed SPA does not use it.
+  It accepts a comma-separated list.
+- Free instances sleep after inactivity, so the first request after a quiet
+  period can take 30-60 seconds. The frontend proxy waits for it.
 
-## 4. After deploy
+Pushing to `main` redeploys the API automatically.
 
-- Create a developer/teacher account: sign up, then set its role in MongoDB:
-  `db.users.updateOne({ email: "you@example.com" }, { $set: { role: "teacher" } })`
-- Re-sign in after changing the role.
-- Smoke test: sign up → sign in → open a course → watch a lesson → take an assessment.
+## Frontend on Freebuff Sites
 
-## CORS note
+The build output in `dist/` plus `deploy/worker.js` are uploaded using
+`sites.manifest.json`. To ship a frontend change:
 
-The API reads `CLIENT_ORIGIN` as a comma-separated list, so staging and production
-origins can both be allowed without code changes.
+```bash
+npm run build
+# deploy the workspace with sites.manifest.json to the "Learn Hunt" site
+```
+
+Deploying only uploads static files; it does not rebuild. Always run
+`npm run build` first.
+
+## Database
+
+Atlas project **Project 0**, cluster **Cluster0** (M0, Atlas 8.0). Database
+name: `learnhunt`.
+
+- Database user: `abhisharmajpr123_db_user`.
+- Network access: `0.0.0.0/0` (Render's outbound IPs are not fixed), plus the
+  developer's own IP.
+
+## First-run setup
+
+1. Sign up in the app with the account that should administer the site.
+2. Promote it in Atlas (Browse Collections → `learnhunt.users`) or with mongosh:
+
+   ```js
+   db.users.updateOne({ email: "you@example.com" }, { $set: { role: "developer" } })
+   ```
+
+3. Sign out and back in so the new role lands in the session.
+
+## Smoke test
+
+- `GET https://learn-hunt-api.onrender.com/health` → `database: "connected"`.
+- Load the frontend, sign up, sign in, open a course, watch a lesson.
+- Take an assessment and check it appears under progress.
+
+## Notes
+
+- `vercel.json` is kept for anyone who prefers Vercel; the live deployment does
+  not use it.
+- `render.yaml` describes the API service as a Blueprint if it ever needs to be
+  recreated.

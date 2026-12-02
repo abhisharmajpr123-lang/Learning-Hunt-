@@ -1,4 +1,9 @@
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:4000').replace(/\/+$/, '');
+// Production requests go to the same origin and are proxied to the API by the
+// hosting worker, so the frontend never needs CORS. Development still talks to
+// the local Express server directly.
+const API_URL = (
+  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '' : 'http://localhost:4000')
+).replace(/\/+$/, '');
 
 // A signed-in request that comes back 401 means the stored token is dead (expired or
 // replaced). The auth provider listens for this and returns the app to sign-in instead
