@@ -21,7 +21,6 @@ import Landing from './pages/Landing.jsx';
 import StudentCourses from './pages/StudentCourses.jsx';
 import CoursePlayer from './pages/CoursePlayer.jsx';
 import Assessments from './pages/Assessments.jsx';
-import StudentAnalytics from './pages/StudentAnalytics.jsx';
 import Achievements from './pages/Achievements.jsx';
 import Flashcards from './pages/Flashcards.jsx';
 import Inbox from './pages/Inbox.jsx';
@@ -985,9 +984,6 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
   }
   if (page === 'assessments') {
     return <Assessments token={token} />;
-  }
-  if (page === 'analytics') {
-    return <StudentAnalytics token={token} />;
   }
   if (page === 'achievements') {
     return <Achievements token={token} />;

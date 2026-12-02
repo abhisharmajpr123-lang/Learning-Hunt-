@@ -17,7 +17,7 @@ export const PORTALS = {
     ['overview', 'Overview', LayoutDashboard],
     ['subjects', 'My subjects', BookOpen],
     ['discover', 'Explore subjects', Search],
-    ['analytics', 'Progress', ChartNoAxesCombined]
+    ['progress', 'My progress', ChartNoAxesCombined]
   ],
   teacher: [
     ['overview', 'Overview', LayoutDashboard],
