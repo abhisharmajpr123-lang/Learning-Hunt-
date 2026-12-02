@@ -136,6 +136,19 @@ export function validateCourse({ title, description, level, published, sections 
   return { errors, clean };
 }
 
+const PASSWORD_MESSAGE =
+  'Password must be at least 8 characters and include uppercase, lowercase and a number.';
+
+function passwordIsStrong(password) {
+  return (
+    typeof password === 'string' &&
+    password.length >= 8 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /\d/.test(password)
+  );
+}
+
 export function validateSignup({ name, email, password } = {}) {
   const errors = [];
   const cleanName = typeof name === 'string' ? name.trim() : '';
@@ -144,8 +157,27 @@ export function validateSignup({ name, email, password } = {}) {
 
   if (cleanName.length < 2 || cleanName.length > 60) errors.push('Name must be 2–60 characters.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) errors.push('Enter a valid email address.');
-  if (cleanPassword.length < 8 || !/[a-z]/.test(cleanPassword) || !/[A-Z]/.test(cleanPassword) || !/\d/.test(cleanPassword)) {
-    errors.push('Password must be at least 8 characters and include uppercase, lowercase and a number.');
-  }
+  if (!passwordIsStrong(cleanPassword)) errors.push(PASSWORD_MESSAGE);
   return { errors, cleanName, cleanEmail };
+}
+
+/** Name and email as edited on the account settings page. Both are required. */
+export function validateProfile({ name, email } = {}) {
+  const errors = [];
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  const cleanEmail = cleanEmailInput(email);
+
+  if (cleanName.length < 2 || cleanName.length > 60) errors.push('Name must be 2–60 characters.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) errors.push('Enter a valid email address.');
+  return { errors, clean: { name: cleanName, email: cleanEmail } };
+}
+
+/** The current password proves it is the account owner; the new one must be strong. */
+export function validatePasswordChange({ currentPassword, newPassword } = {}) {
+  const errors = [];
+  if (typeof currentPassword !== 'string' || !currentPassword) {
+    errors.push('Enter your current password.');
+  }
+  if (!passwordIsStrong(newPassword)) errors.push(PASSWORD_MESSAGE);
+  return { errors, clean: { currentPassword, newPassword } };
 }

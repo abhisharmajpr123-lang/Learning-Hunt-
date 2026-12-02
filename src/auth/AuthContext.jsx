@@ -94,6 +94,12 @@ export function AuthProvider({ children }) {
     [login]
   );
 
+  // The settings page saves a new name or email; the portal header and greeting
+  // read this user, so they update without a reload.
+  const updateUser = useCallback(patch => {
+    setUser(current => (current ? { ...current, ...patch } : current));
+  }, []);
+
   const logout = useCallback(() => {
     writeToken(null);
     setToken(null);
@@ -102,8 +108,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, token, status, login, signup, logout }),
-    [user, token, status, login, signup, logout]
+    () => ({ user, token, status, login, signup, logout, updateUser }),
+    [user, token, status, login, signup, logout, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

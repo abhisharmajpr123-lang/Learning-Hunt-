@@ -35,6 +35,8 @@ export function portalFor(role) {
 // Full-screen screens opened from another page, so they are routable but not in the sidebar.
 const HIDDEN_PAGES = {
   student: [
+    { id: 'account', label: 'Your account' },
+    { id: 'settings', label: 'Settings' },
     { id: 'classes', label: 'Browse courses' },
     { id: 'videos', label: 'Videos completed' },
     { id: 'quizzes', label: 'Quizzes' },

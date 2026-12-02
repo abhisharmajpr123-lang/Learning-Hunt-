@@ -236,5 +236,246 @@
 @media(max-width:520px){.cbse-add{height:34px;font-size:10px;margin-right:6px}}
 
 /* Stream headings in the CBSE subject browser (Class 11-12). */
-.stream-label{display:block;font-size:9.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#a1aabb;margin:12px 0 7px}
+.stream-label{display:block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#3a465d;margin:12px 0 7px}
 .cbse-stream:first-child .stream-label{margin-top:2px}
+
+/* Day 16 · Light and dark themes. Light stays the default; the dark block overrides the
+   surfaces, text and tinted chips so no component needs a second styled copy. */
+.theme-picker{max-width:320px}
+[data-theme="dark"]{color-scheme:dark;--line:#2b3247;--muted:#9aa4bb;--surface:#191e2b;--highlight:#232b45}
+[data-theme="dark"] body{background:#101420;color:#e4e8f3}
+[data-theme="dark"] .brand{color:#eef1f8}
+[data-theme="dark"] .brand b{color:#8fa0ff}
+[data-theme="dark"] .sidebar{background:#151a26;border-right-color:#252c3f}
+[data-theme="dark"] .side-caption{color:#7c879d}
+[data-theme="dark"] .sidebar nav button{color:#a6b0c4}
+[data-theme="dark"] .sidebar nav button:hover{background:#1e2639;color:#aab6ff}
+[data-theme="dark"] .sidebar nav button.active{background:#232c48;color:#9fabff}
+[data-theme="dark"] .help-box{background:#1a2137;border-color:#28304a}
+[data-theme="dark"] .help-box b{color:#9eb0ef}
+[data-theme="dark"] .help-box small{color:#8b96ac}
+[data-theme="dark"] .user-box{border-top-color:#252c3f}
+[data-theme="dark"] .user-box b{color:#e2e7f2}
+[data-theme="dark"] .user-box small{color:#8b96ac}
+[data-theme="dark"] .user-box button,[data-theme="dark"] .top-actions button,[data-theme="dark"] .menu{color:#a6b0c4}
+[data-theme="dark"] .avatar{background:#232c48;color:#aab6ff}
+[data-theme="dark"] .avatar.teacher{background:#16302a;color:#6fd3a3}
+[data-theme="dark"] .avatar.developer{background:#2b2347;color:#c0a8ff}
+[data-theme="dark"] .topbar{background:#151a26;border-bottom-color:#252c3f}
+[data-theme="dark"] .crumb{color:#8b96ac}
+[data-theme="dark"] .crumb span{color:#5c6780}
+[data-theme="dark"] .crumb b{color:#dbe2f0}
+[data-theme="dark"] .top-actions>span:first-child{background:#1e2740;color:#a9b6ff}
+[data-theme="dark"] .heading h1{color:#eef1f8}
+[data-theme="dark"] .heading p{color:#98a2b8}
+[data-theme="dark"] .heading>small,[data-theme="dark"] .panel>small,[data-theme="dark"] .panel-head small{color:#8e9bb2}
+[data-theme="dark"] .stat{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .stat>span{background:#232c48;color:#9fabff}
+[data-theme="dark"] .stat:nth-child(2)>span{background:#2b2347;color:#c0a8ff}
+[data-theme="dark"] .stat:nth-child(3)>span{background:#16302a;color:#69d3a8}
+[data-theme="dark"] .stat:nth-child(4)>span{background:#33261a;color:#e7b076}
+[data-theme="dark"] .stat small{color:#98a2b8}
+[data-theme="dark"] .stat b{color:#eef1f8}
+[data-theme="dark"] .stat em{color:#8491a8}
+[data-theme="dark"] .panel{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .panel h2{color:#e8ecf6}
+[data-theme="dark"] .link-btn{color:#93a1ff}
+[data-theme="dark"] .course-row,[data-theme="dark"] .activity-row,[data-theme="dark"] .teacher-row,[data-theme="dark"] .metric,[data-theme="dark"] .subject-meta,[data-theme="dark"] .topic-row{border-color:#252c3f}
+[data-theme="dark"] .metric{color:#98a2b8}
+[data-theme="dark"] .metric b{color:#dbe2f0}
+[data-theme="dark"] .course-details b,[data-theme="dark"] .teacher-row b{color:#dfe5f1}
+[data-theme="dark"] .course-details small,[data-theme="dark"] .teacher-row small{color:#8e9ab0}
+[data-theme="dark"] .course-row>strong{color:#93a1ff}
+[data-theme="dark"] .bar,[data-theme="dark"] .xp-track{background:#262e42}
+[data-theme="dark"] .bar i{background:#6b7cff}
+[data-theme="dark"] .big-number{color:#e8ecf6}
+[data-theme="dark"] .big-number small{color:#8e9ab0}
+[data-theme="dark"] .btn.secondary{background:#1d2331;border-color:#2f3750;color:#c3ccdd}
+[data-theme="dark"] .btn.soft-success{background:#173227;border-color:#24493a;color:#7fd7ae}
+[data-theme="dark"] .activity-icon{background:#232c48;color:#9fabff}
+[data-theme="dark"] .activity-icon.quiz{background:#2b2347;color:#c0a8ff}
+[data-theme="dark"] .activity-icon.assignment{background:#33261a;color:#e7b076}
+[data-theme="dark"] .activity-icon.test{background:#16302a;color:#69d3a8}
+[data-theme="dark"] .activity-row b{color:#e2e7f2}
+[data-theme="dark"] .activity-row small,[data-theme="dark"] .activity-row time{color:#8e9ab0}
+[data-theme="dark"] .activity-row strong{color:#6fd3a3}
+[data-theme="dark"] .search{background:#141926;border-color:#2b3247;color:#8b96ac}
+[data-theme="dark"] .search input{color:#e4e8f3}
+[data-theme="dark"] .toolbar select,[data-theme="dark"] .field select{background:#141926;border-color:#2b3247;color:#c3ccdd}
+[data-theme="dark"] .toolbar>small{color:#8b96ac}
+[data-theme="dark"] .subject-card{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .subject-art{background:#222a44;color:#9fabff}
+[data-theme="dark"] .subject-art.violet{background:#2a2344;color:#c3aaff}
+[data-theme="dark"] .subject-art.orange{background:#332619;color:#e9b478}
+[data-theme="dark"] .subject-art.green{background:#16302a;color:#74d6b0}
+[data-theme="dark"] .subject-art.cyan{background:#132e38;color:#6fc7de}
+[data-theme="dark"] .subject-art.pink{background:#33202c;color:#e9a2c4}
+[data-theme="dark"] .subject-art>span{background:#ffffff14}
+[data-theme="dark"] .subject-art>small{background:#ffffff14;color:#c9d2e2}
+[data-theme="dark"] .subject-title h3{color:#e8ecf6}
+[data-theme="dark"] .subject-content p{color:#98a2b8}
+[data-theme="dark"] .subject-meta span{color:#8e9ab0}
+[data-theme="dark"] .teacher-name{color:#8e9ab0}
+[data-theme="dark"] .teacher-name b{color:#c3ccdd}
+[data-theme="dark"] .published{background:#16302a;color:#6fd3a3}
+[data-theme="dark"] .draft{background:#33261a;color:#e2b379}
+[data-theme="dark"] .field{color:#a9b4c7}
+[data-theme="dark"] .field input{background:#141926;border-color:#2b3247;color:#e4e8f3}
+[data-theme="dark"] .type-picker button{background:#1d2331;border-color:#2f3750;color:#a9b4c7}
+[data-theme="dark"] .type-picker button.active{background:#232c48;border-color:#5a6fb8;color:#a9b6ff}
+[data-theme="dark"] .type-picker button:hover{border-color:#3d4a70}
+[data-theme="dark"] th{background:#161b27;color:#8e9ab0;border-bottom-color:#252c3f}
+[data-theme="dark"] td{color:#a9b4c7;border-bottom-color:#252c3f}
+[data-theme="dark"] td b{color:#e2e7f2}
+[data-theme="dark"] td small{color:#8b96ac}
+[data-theme="dark"] .permissions>div{border-color:#252c3f}
+[data-theme="dark"] .permissions b{color:#dfe5f1}
+[data-theme="dark"] .permissions small{color:#8e9ab0}
+[data-theme="dark"] .report-row{color:#8e9ab0}
+[data-theme="dark"] .report-row b{color:#dfe5f1}
+[data-theme="dark"] .empty{border-color:#2b3247;color:#98a2b8}
+[data-theme="dark"] .empty h3{color:#e8ecf6}
+[data-theme="dark"] .empty p,[data-theme="dark"] .muted{color:#8e9ab0}
+[data-theme="dark"] .notice{background:#1c2540;color:#a9b6ff}
+[data-theme="dark"] .error,[data-theme="dark"] .error-notice{background:#3a1e23;color:#ff9aa3}
+[data-theme="dark"] .sync-warning{background:#332713;border-color:#4a3a1c;color:#e7b16a}
+[data-theme="dark"] .sync-warning .link-btn{color:#e7b16a}
+[data-theme="dark"] .content footer{border-top-color:#252c3f;color:#7c879d}
+[data-theme="dark"] .login{background:#101420}
+[data-theme="dark"] .login-intro{background:linear-gradient(145deg,#161d33,#101420 70%)}
+[data-theme="dark"] .intro-copy>small,[data-theme="dark"] .login-card>small{color:#8e9bb2}
+[data-theme="dark"] .intro-copy h1{color:#eef1f8}
+[data-theme="dark"] .intro-copy h1 em{color:#8fa4ff}
+[data-theme="dark"] .intro-copy p{color:#98a2b8}
+[data-theme="dark"] .intro-copy li{color:#b6c0d2}
+[data-theme="dark"] .copyright{color:#7c879d}
+[data-theme="dark"] .login-card h2{color:#eef1f8}
+[data-theme="dark"] .login-card>p{color:#98a2b8}
+[data-theme="dark"] .login-card form label{color:#a9b4c7}
+[data-theme="dark"] .login-card input{background:#141926;border-color:#2b3247;color:#e4e8f3}
+[data-theme="dark"] .role-picker button{background:#1d2331;border-color:#2f3750;color:#a9b4c7}
+[data-theme="dark"] .role-picker button.chosen{background:#232c48;border-color:#5a6fb8;color:#a9b6ff}
+[data-theme="dark"] .demo-note{background:#1a2137;border-color:#28304a}
+[data-theme="dark"] .demo-note b{color:#a9b6ff}
+[data-theme="dark"] .demo-note span,[data-theme="dark"] .fine-print,[data-theme="dark"] .hint{color:#8b96ac}
+[data-theme="dark"] .demo-note a{color:#9fabff}
+[data-theme="dark"] .auth-loading{background:#101420;color:#98a2b8}
+[data-theme="dark"] .auth-loading span{border-color:#2b3247;border-top-color:#6b7cff}
+[data-theme="dark"] .course-hero{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .course-hero small{color:#8e9bb2}
+[data-theme="dark"] .course-hero h1{color:#eef1f8}
+[data-theme="dark"] .course-hero p{color:#98a2b8}
+[data-theme="dark"] .chip{background:#1d2331;border-color:#2b3247;color:#a9b4c7}
+[data-theme="dark"] .outline-note{color:#98a2b8}
+[data-theme="dark"] .outline-section{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .outline-head{border-bottom-color:#252c3f}
+[data-theme="dark"] .outline-head small{color:#8e9bb2}
+[data-theme="dark"] .outline-head h3{color:#e8ecf6}
+[data-theme="dark"] .outline-number{background:#232c48;color:#9fabff}
+[data-theme="dark"] .outline-count{color:#8e9ab0}
+[data-theme="dark"] .lesson-list li{border-top-color:#252c3f}
+[data-theme="dark"] .lesson-number{background:#232c48;color:#a9b6ff}
+[data-theme="dark"] .lesson-body b{color:#dfe5f1}
+[data-theme="dark"] .lesson-body p{color:#98a2b8}
+[data-theme="dark"] .lesson-duration{color:#8b96ac}
+[data-theme="dark"] .course-open:hover{background:#1e2639}
+[data-theme="dark"] .course-open>svg{color:#7c879d}
+[data-theme="dark"] .pager{color:#98a2b8}
+[data-theme="dark"] .pager button{background:#1d2331;border-color:#2f3750;color:#c3ccdd}
+[data-theme="dark"] .pager strong{color:#e2e7f2}
+[data-theme="dark"] .xp-pill{background:#232c48;color:#a9b6ff}
+[data-theme="dark"] .streak-chip{background:#33261a;color:#e7b076}
+[data-theme="dark"] .xp-caption{color:#8b96ac}
+[data-theme="dark"] .earned-badge{background:#161b27;border-color:#2b3247;color:#8491a8}
+[data-theme="dark"] .earned-badge.earned{background:#16302a;border-color:#24493a;color:#6fd3a3}
+[data-theme="dark"] .mission-line{color:#a9b4c7}
+[data-theme="dark"] .mission-line b{color:#9fabff}
+[data-theme="dark"] .insight-note{color:#8b96ac}
+[data-theme="dark"] .insight-advice{background:#1a2137;border-color:#28304a;color:#c3ccdd}
+[data-theme="dark"] .insight-columns>div{border-color:#252c3f}
+[data-theme="dark"] .topic-row{color:#a9b4c7}
+[data-theme="dark"] .topic-row em{color:#8491a8}
+[data-theme="dark"] .topic-row b{color:#9fabff}
+[data-theme="dark"] .weak-title{color:#f08a94}
+[data-theme="dark"] .mastered-title{color:#6fd3a3}
+[data-theme="dark"] .track-card{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .track-card.selected{border-color:#5a6fb8;box-shadow:0 0 0 3px #232c48}
+[data-theme="dark"] .track-card small{color:#98a2b8}
+[data-theme="dark"] .track-card em{color:#9fabff}
+[data-theme="dark"] .track-badge{background:#232c48;color:#9fabff}
+[data-theme="dark"] .track-head small{color:#98a2b8}
+[data-theme="dark"] .unit-card{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .chapter-list li{color:#c9d2e2}
+[data-theme="dark"] .chapter-number{background:#232c48;color:#a9b4c7}
+[data-theme="dark"] .class-chip{background:#1d2331;border-color:#2f3a5c;color:#a9b6ff}
+[data-theme="dark"] .change-class-btn{color:#e0a465}
+[data-theme="dark"] .syllabus-subject{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .syllabus-subject-head h2{color:#e8ecf6}
+[data-theme="dark"] .syllabus-subject-head small{color:#98a2b8}
+[data-theme="dark"] .syllabus-source a{color:#9fabff}
+[data-theme="dark"] .screen-view{background:#101420}
+[data-theme="dark"] .unit-open-hint{color:#8491c8}
+[data-theme="dark"] .video-player{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .video-player-meta b{color:#e8ecf6}
+[data-theme="dark"] .video-player-meta small{color:#98a2b8}
+[data-theme="dark"] .video-group{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .video-group-head h3{color:#e8ecf6}
+[data-theme="dark"] .video-card{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .video-card:hover{border-color:#3d4a70;box-shadow:0 6px 18px #00000055}
+[data-theme="dark"] .video-thumb,[data-theme="dark"] .video-skeleton .video-thumb,[data-theme="dark"] .video-skeleton .video-meta b,[data-theme="dark"] .video-skeleton .video-meta small{background:#232c48}
+[data-theme="dark"] .video-meta b{color:#e8ecf6}
+[data-theme="dark"] .video-meta small{color:#98a2b8}
+[data-theme="dark"] .video-done{border-color:#2b3247}
+[data-theme="dark"] .video-done b{color:#e8ecf6}
+[data-theme="dark"] .video-done small{color:#98a2b8}
+[data-theme="dark"] .video-done time{color:#8491a8}
+[data-theme="dark"] .video-done-check{background:#16302a;color:#6fd3a3}
+[data-theme="dark"] .video-done-check.quiz{background:#232c48;color:#9fabff}
+[data-theme="dark"] .video-done-check.assignment{background:#33261a;color:#e7b076}
+[data-theme="dark"] .quiz-score{color:#6fd3a3}
+[data-theme="dark"] .quiz-box{background:#161d2e;border-color:#2f3a5c}
+[data-theme="dark"] .quiz-box-head b{color:#e8ecf6}
+[data-theme="dark"] .quiz-box-head small,[data-theme="dark"] .quiz-progress{color:#98a2b8}
+[data-theme="dark"] .quiz-question{color:#e2e7f2}
+[data-theme="dark"] .quiz-option{background:#141926;border-color:#2b3247;color:#dfe5f1}
+[data-theme="dark"] .quiz-option:not(:disabled):hover{background:#1c2436;border-color:#3d4a70}
+[data-theme="dark"] .quiz-option.correct{background:#16302a;border-color:#24493a;color:#7fe0b1}
+[data-theme="dark"] .quiz-option.wrong{background:#3a1e23;border-color:#5a2d33;color:#ff9aa3}
+[data-theme="dark"] .quiz-result b{color:#6fd3a3}
+[data-theme="dark"] .quiz-result small{color:#98a2b8}
+[data-theme="dark"] .assignment-reading{background:#141926;border-color:#2b3247}
+[data-theme="dark"] .assignment-reading b{color:#e8ecf6}
+[data-theme="dark"] .assignment-reading p{color:#b6c0d2}
+[data-theme="dark"] .assignment-reading a{color:#9fabff}
+[data-theme="dark"] .assignment-lesson{color:#98a2b8}
+[data-theme="dark"] .submit-form label{color:#98a2b8}
+[data-theme="dark"] .submit-form textarea{background:#141926;border-color:#2b3247;color:#e4e8f3}
+[data-theme="dark"] .stream-label{color:#c3ccdd}
+[data-theme="dark"] .backdrop{background:#00000088}
+
+/* Day 16 · Account screen opened from the sidebar name, and its settings link. */
+.user-box .user-open{display:flex;align-items:center;gap:9px;flex:1;min-width:0;border:0;background:transparent;padding:0;text-align:left;color:inherit;border-radius:8px}
+.user-box .user-open>span:last-child{display:grid;gap:3px;min-width:0}
+.user-box .user-open b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-box .user-open:hover b{color:#4255ff}
+.account-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+.account-avatar{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#edf2ff;color:#4f70d9;font:800 20px Manrope;flex:none}
+.account-hero>div{flex:1;min-width:200px}
+.account-hero small{font-size:9px;letter-spacing:1.2px;color:#8996aa;font-weight:800}
+.account-hero h1{font:800 22px Manrope;color:#253149;margin:5px 0 4px;letter-spacing:-.5px}
+.account-hero p{font-size:11px;color:#8793a5;margin:0}
+.account-actions{display:flex;gap:8px;flex-wrap:wrap}
+.account-panel .metric:last-of-type{border-bottom:0}
+[data-theme="dark"] .user-box .user-open:hover b{color:#aab6ff}
+[data-theme="dark"] .account-hero{background:#191e2b;border-color:#2b3247}
+[data-theme="dark"] .account-avatar{background:#232c48;color:#aab6ff}
+[data-theme="dark"] .account-hero small{color:#8e9bb2}
+[data-theme="dark"] .account-hero h1{color:#eef1f8}
+[data-theme="dark"] .account-hero p{color:#98a2b8}
+@media(max-width:520px){.account-hero{padding:16px}.account-avatar{width:52px;height:52px;font-size:16px}.account-actions{width:100%}.account-actions .btn{flex:1}}
+
+/* The initials in the top bar open the same account screen as the sidebar name. */
+.top-actions button.avatar{border:0;padding:0;background:#edf2ff;color:#4f70d9;cursor:pointer}
+.top-actions button.avatar:hover{box-shadow:0 0 0 3px #e6ebff}
+[data-theme="dark"] .top-actions button.avatar{background:#232c48;color:#aab6ff}
+[data-theme="dark"] .top-actions button.avatar:hover{box-shadow:0 0 0 3px #2b3550}

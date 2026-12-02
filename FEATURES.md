@@ -63,15 +63,6 @@
 - [x] Loading, empty and error states with retry on every live screen
 - [x] Teacher portal reads `teacher=me`; the developer add-subject form posts to the API
 
-### Day 10 — Course enrolment on the server
-- [x] `Enrollment` model (`student`, `course`, `subject`, `status`) with a unique student + course index
-- [x] Student-only `POST`/`DELETE /api/courses/:courseId/enroll` and `GET /api/enrollments/mine`
-- [x] Only published courses can be enrolled in; a repeat enrolment is `409` and leaving a course you are not in is `404`
-- [x] `GET /api/enrollments/mine` returns each enrolled course with its subject, level, section and lesson counts and duration
-- [x] `My subjects` page in the student portal with loading, empty and error states, showing chosen subjects and enrolled courses together
-- [x] Enrol / leave control on the course outline screen; enrolment state comes from the server, not localStorage
-- [x] 5 integration tests covering roles, duplicates, unpublished courses, per-student lists and unenrolling
-
 ### Day 12 — Unit videos, account progress and a sync warning
 - [x] A unit heading on the syllabus page opens its own page at `/{role}/syllabus/:trackId/:subjectId/unit/:index`
 - [x] The unit page shows the unit title, its class/subject and every chapter as chips, painted from local curriculum data so it never waits on YouTube
@@ -103,10 +94,9 @@
 - [x] Developer subject catalogue and user/report views (demo)
 - [x] Real registration and secure authentication
 - [ ] Server-side role-based authorization
-- [x] MongoDB persistence for users, subjects, courses and course enrolments
+- [x] MongoDB persistence for users, subjects and courses
 - [x] Subject interest selection saved on the account, with the per-account localStorage copy only as an offline cache
 - [x] Teacher course/lesson authoring through the API (no media upload yet)
-- [x] Student course enrolment
 - [ ] Lesson playback tracking and server-calculated course progress
 - [ ] Quiz grading, assignment review and test workflows
 - [ ] Server-calculated progress and analytics
@@ -124,9 +114,9 @@
 - Store password hashes only, never plaintext passwords
 - Enforce role and ownership checks on every protected API
 - Calculate scores and progress on the server
-- Add tests for authentication, enrolment, progress and grading
+- Add tests for authentication, progress and grading
 
 ## Current implementation note
-Subjects, courses, course enrolment and the CBSE catalogue are live: the portals read the catalogue from the API, a student chooses CBSE subjects and catalogue subjects in one place (stored on the account via GET/PUT /api/study) and sees enrolled courses alongside them on My subjects, and the developer screen writes subjects back. A student's chosen subjects, class picks, activity feed and XP/streak now live on the account via `GET`/`PUT /api/study`, with the browser cache only as a per-account offline copy that is merged, never blindly restored, and a visible warning when that load fails. Unit pages pull YouTube lessons for the unit's chapters without an API key.
+Subjects, courses and the CBSE catalogue are live: the portals read the catalogue from the API, a student chooses CBSE subjects and catalogue subjects in one place (stored on the account via GET/PUT /api/study) and sees them on My subjects, and the developer screen writes subjects back. A student's chosen subjects, class picks, activity feed and XP/streak now live on the account via `GET`/`PUT /api/study`, with the browser cache only as a per-account offline copy that is merged, never blindly restored, and a visible warning when that load fails. Unit pages pull YouTube lessons for the unit's chapters without an API key.
 
 What is still demo data: the counters are calculated in the browser and only stored by the server (no server-side lesson playback tracking), teacher and developer tables are still fixed sample rows, and quizzes have no automatic grading or certificates yet.

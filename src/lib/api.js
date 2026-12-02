@@ -63,6 +63,8 @@ export const api = {
   signup: body => request('/api/auth/signup', { method: 'POST', body }),
   login: body => request('/api/auth/login', { method: 'POST', body }),
   me: token => request('/api/auth/me', { token }),
+  updateProfile: (body, token) => request('/api/auth/me', { method: 'PATCH', body, token }),
+  changePassword: (body, token) => request('/api/auth/password', { method: 'PATCH', body, token }),
 
   // Catalogue reads take the query parameters the API already supports.
   subjects: (params, token) => request(`/api/subjects${queryString(params)}`, { token }),
@@ -71,11 +73,6 @@ export const api = {
   subjectCourses: (id, params, token) => request(`/api/subjects/${id}/courses${queryString(params)}`, { token }),
   courses: (params, token) => request(`/api/courses${queryString(params)}`, { token }),
   course: (id, token) => request(`/api/courses/${id}`, { token }),
-
-  // Enrolment is student-only on the server; the token decides who it belongs to.
-  enrollments: token => request('/api/enrollments/mine', { token }),
-  enroll: (courseId, token) => request(`/api/courses/${courseId}/enroll`, { method: 'POST', token }),
-  unenroll: (courseId, token) => request(`/api/courses/${courseId}/enroll`, { method: 'DELETE', token }),
 
   // CBSE curriculum: classes 9-12, JEE and NEET, plus their syllabi.
   curriculum: token => request('/api/curriculum', { token }),
@@ -118,7 +115,8 @@ export const api = {
 
   // The study setup saved on the signed-in account (selected subjects and classes).
   study: token => request('/api/study', { token }),
-  saveStudy: (body, token) => request('/api/study', { method: 'PUT', body, token })
+  saveStudy: (body, token) => request('/api/study', { method: 'PUT', body, token }),
+  resetStudy: token => request('/api/study', { method: 'DELETE', token })
 };
 
 export { API_URL };

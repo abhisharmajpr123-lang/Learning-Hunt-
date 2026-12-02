@@ -9,11 +9,12 @@ import CourseDetail from './pages/CourseDetail.jsx';
 import BrowseClasses from './pages/BrowseClasses.jsx';
 import Syllabus from './pages/Syllabus.jsx';
 import UnitVideos from './pages/UnitVideos.jsx';
-import { CbseSubjectBrowser, CourseRow, SubjectBrowser, SubjectCard } from './components/Catalogue.jsx';
+import Settings from './pages/Settings.jsx';
+import Account from './pages/Account.jsx';
+import { CbseSubjectBrowser, SubjectBrowser, SubjectCard } from './components/Catalogue.jsx';
 import { SubjectIcon } from './components/SubjectIcon.jsx';
 import { cbseKey, parseCbseKey, styleFor } from './lib/catalogue.js';
 import { useSubjects } from './hooks/useCatalogue.js';
-import { useEnrolments } from './hooks/useEnrolments.js';
 import { useTracks } from './hooks/useCurriculum.js';
 import { api } from './lib/api.js';
 import { hasLocalProgressBeyond, mergeStudy } from './lib/studyMerge.js';
@@ -387,7 +388,7 @@ function Empty({ title, text, action }) {
   );
 }
 
-function Student({ page, setPage, user, token, selected, setSelected, subjectClasses, setSubjectClasses, activities, setActivities, rewards, setRewards, goCourse, goSyllabus }) {
+function Student({ page, setPage, user, token, selected, setSelected, subjectClasses, setSubjectClasses, activities, setActivities, rewards, setRewards, onResetLearning, updateUser, onSignOut, goCourse, goSyllabus }) {
   const today = localDayKey();
   const daily = rewards.daily.date === today ? rewards.daily : { date: today, video: 0, quiz: 0, assignment: 0, test: 0, total: 0 };
   const level = Math.floor(rewards.xp / 250) + 1;
@@ -478,10 +479,8 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
     curriculum.tracks.flatMap(track => (track.subjects || []).map(subject => subject.name))
   );
   // Chosen subjects, catalogue and CBSE alike, are the account's saved study setup, so
-  // My subjects reads and writes one list. Course enrolments are the server's own.
-  const learning = useEnrolments();
+  // My subjects reads and writes one list.
   const mySubjects = catalogue.subjects.filter(subject => selected.includes(subject.id));
-  const enrolledCourses = learning.enrollments.filter(item => item.kind === 'course');
   // A CBSE pick is a key in `selected`, resolved here to the class that teaches it.
   const cbseSubjects = selected.flatMap(key => {
     const parsed = parseCbseKey(key);
@@ -526,11 +525,6 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
       Math.round((score / total) * 100),
       lesson.videoId
     );
-
-  // A course enrolment made on its own page must show up as soon as this one opens.
-  useEffect(() => {
-    if (page === 'subjects') learning.reload();
-  }, [page, learning.reload]);
 
   // Ids from an older catalogue (or a deleted subject) can survive in the saved setup;
   // drop anything the API no longer knows.
@@ -642,16 +636,10 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
         <Heading
           tag="YOUR LEARNING SPACE"
           title="My subjects"
-          subtitle="Every subject you chose, from the catalogue and the CBSE curriculum, and the courses you enrolled in."
+          subtitle="Every subject you chose, from the catalogue and the CBSE curriculum."
         />
         {catalogue.status === 'loading' && <p className="muted">Loading your subjects…</p>}
         {catalogue.status === 'error' && <p className="error-notice">{catalogue.error}</p>}
-        {learning.status === 'error' && (
-          <p className="error-notice">
-            {learning.error}{' '}
-            <button className="link-btn" onClick={learning.reload}>Try again</button>
-          </p>
-        )}
         <div className="subject-grid">
           {mySubjects.map(subject => {
             // Computer Science, Web Development and the like have no CBSE syllabus.
@@ -709,33 +697,9 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
             />
           ))}
         </div>
-        {enrolledCourses.length > 0 && (
-          <section className="panel">
-            <div className="panel-head">
-              <div>
-                <small>YOUR ENROLMENTS</small>
-                <h2>Courses you enrolled in</h2>
-              </div>
-              <small>
-                {enrolledCourses.length} {enrolledCourses.length === 1 ? 'course' : 'courses'}
-              </small>
-            </div>
-            <div className="video-list">
-              {enrolledCourses.map(item => (
-                <CourseRow
-                  key={item.id}
-                  course={item.course}
-                  subject={item.course.subject}
-                  onOpen={() => goCourse(item.course.id)}
-                />
-              ))}
-            </div>
-          </section>
-        )}
         {catalogue.status === 'ready' &&
           !mySubjects.length &&
-          !cbseSubjects.length &&
-          !enrolledCourses.length && (
+          !cbseSubjects.length && (
             <Empty title="No subjects selected" text="Explore the catalogue and choose what you would like to study." action={() => setPage('discover')} />
           )}
       </>
@@ -971,6 +935,36 @@ function Student({ page, setPage, user, token, selected, setSelected, subjectCla
           saved so the same chapter reuses them. Marks come from the submitted answer.
         </p>
       </>
+    );
+  }
+
+  if (page === 'account') {
+    // Full-screen account interface, opened from the name in the sidebar.
+    return (
+      <Account
+        user={user}
+        selected={selected}
+        activities={activities}
+        rewards={rewards}
+        onBack={() => setPage('overview')}
+        onOpenSettings={() => setPage('settings')}
+        onSignOut={onSignOut}
+      />
+    );
+  }
+
+  if (page === 'settings') {
+    return (
+      <Settings
+        user={user}
+        token={token}
+        selected={selected}
+        activities={activities}
+        rewards={rewards}
+        onReset={onResetLearning}
+        onProfileSaved={updateUser}
+        onBack={() => setPage('account')}
+      />
     );
   }
 
@@ -1427,10 +1421,15 @@ function loadSaved(key, fallback) {
   }
 }
 
+// The rewards document a new account starts with, and what a learning-data reset leaves.
+function blankRewards() {
+  return { xp: 0, streak: 0, lastActive: null, daily: { date: localDayKey(), ...EMPTY_DAY } };
+}
+
 function Portal() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { user, token, logout: clearSession } = useAuth();
+  const { user, token, logout: clearSession, updateUser } = useAuth();
   const role = user?.role || 'student';
   // The local cache is namespaced per account: signing in as someone else on this
   // browser must never inherit the previous student's subjects or progress.
@@ -1452,12 +1451,7 @@ function Portal() {
   // Videos recorded in this session, by id, for the double-click guard above.
   const watchedKeys = useRef(new Set());
   const [activities, setActivities] = useState(() => loadSaved(savedKey('activities'), initialActivities));
-  const [rewards, setRewards] = useState(() => loadSaved(savedKey('rewards'), {
-    xp: 0,
-    streak: 0,
-    lastActive: null,
-    daily: { date: localDayKey(), ...EMPTY_DAY }
-  }));
+  const [rewards, setRewards] = useState(() => loadSaved(savedKey('rewards'), blankRewards()));
 
   // Everything the account keeps: chosen subjects, class picks and learning progress.
   const studyPayload = () => ({
@@ -1582,6 +1576,15 @@ function Portal() {
     setStudyError(null);
     setStudyAttempt(value => value + 1);
   };
+  // Clear the account's study and the copy held here, so the next save writes the
+  // empty setup instead of putting back what was just removed.
+  const resetLearning = async () => {
+    await api.resetStudy(token);
+    setSelected([]);
+    setSubjectClasses({});
+    setActivities([]);
+    setRewards(blankRewards());
+  };
 
   // Opening a lesson on a unit page is the completion signal the embed gives us;
   // it becomes a video activity, which is what "Videos completed" lists.
@@ -1648,8 +1651,23 @@ function Portal() {
         <div className="sidebar-bottom">
           <div className="help-box"><b>Need a hand?</b><small>Explore the demo workspace</small></div>
           <div className="user-box">
-            <span className={'avatar ' + role}>{initials}</span>
-            <div><b>{user.name}</b><small>{roleLabel(role)} account</small></div>
+            {role === 'student' ? (
+              <button
+                type="button"
+                className="user-open"
+                onClick={() => { setPage('account'); setMobile(false); }}
+                title="Open your account"
+                aria-label="Open your account"
+              >
+                <span className={'avatar ' + role}>{initials}</span>
+                <span><b>{user.name}</b><small>{roleLabel(role)} account</small></span>
+              </button>
+            ) : (
+              <>
+                <span className={'avatar ' + role}>{initials}</span>
+                <div><b>{user.name}</b><small>{roleLabel(role)} account</small></div>
+              </>
+            )}
             <button onClick={logout} title="Sign out"><LogOut size={16} /></button>
           </div>
         </div>
@@ -1662,7 +1680,19 @@ function Portal() {
           <div className="top-actions">
             <span>{role} portal</span>
             <button aria-label="Notifications"><Bell size={18} /></button>
-            <span className={'avatar ' + role}>{initials}</span>
+            {role === 'student' ? (
+              <button
+                type="button"
+                className={'avatar ' + role}
+                onClick={() => setPage('account')}
+                title="Open your account"
+                aria-label="Open your account"
+              >
+                {initials}
+              </button>
+            ) : (
+              <span className={'avatar ' + role}>{initials}</span>
+            )}
           </div>
         </header>
         <div className="content">
@@ -1710,6 +1740,9 @@ function Portal() {
               setActivities={setActivities}
               rewards={rewards}
               setRewards={setRewards}
+              onResetLearning={resetLearning}
+              updateUser={updateUser}
+              onSignOut={logout}
               goCourse={goCourse}
               goSyllabus={goSyllabus}
             />

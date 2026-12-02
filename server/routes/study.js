@@ -21,6 +21,19 @@ const object = value => (value && typeof value === 'object' && !Array.isArray(va
 
 const CBSE_KEY = /^cbse:([a-z0-9-]{1,40}):([a-z0-9-]{1,40})$/;
 
+/** The study document a brand-new account has, used by the settings page's reset. */
+const emptyStudy = () => ({
+  selected: [],
+  classes: {},
+  activities: [],
+  rewards: {
+    xp: 0,
+    streak: 0,
+    lastActive: null,
+    daily: { date: null, video: 0, quiz: 0, assignment: 0, test: 0, total: 0 }
+  }
+});
+
 /**
  * A chosen subject is a catalogue subject id, or a CBSE key naming a class and a
  * subject that class actually teaches. Both live in the same saved list.
@@ -112,6 +125,14 @@ router.get('/', run(async (req, res) => {
   // requireAuth just read this user, so the document exists.
   const user = await User.findById(req.user.id).select('study');
   return res.status(200).json({ success: true, study: user.study });
+}));
+
+// Clear the subjects, class picks and progress saved on the account.
+router.delete('/', run(async (req, res) => {
+  const user = await User.findById(req.user.id).select('study');
+  user.set('study', emptyStudy());
+  await user.save();
+  return res.status(200).json({ success: true, message: 'Learning data reset.', study: user.study });
 }));
 
 router.put('/', run(async (req, res) => {

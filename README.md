@@ -48,7 +48,7 @@ Signing in needs both processes running: the API on port 4000 and the frontend o
 npm test
 ```
 
-Runs 72 tests against the real Express app and an in-memory MongoDB: signup/login validation, JWT and `requireRole` unit tests, search/pagination helper tests, the auth flow (signup → login → protected `/me` → tampered/missing token → rate limiting on failed attempts only), subject CRUD (401s, ownership 403s, validation 400s, duplicate 409s, 404s), nested courses, sections and lessons (numbering, empty states, ownership, search, filters, pagination), course enrolment (student-only access, duplicate and unpublished `409`s, per-student lists, unenrolling), the CBSE catalogue and the study profile (`GET`/`PUT /api/study` clamping, per-account isolation, 401s), the unit videos route (with a stubbed YouTube fetch: the unit header needs no network, chapter searches merge, the second visit is cached, a failure still answers and is not cached, 404/401s) and the merge helpers that keep progress made while saving was paused.
+Runs 104 tests against the real Express app and an in-memory MongoDB: signup/login validation, JWT and `requireRole` unit tests, search/pagination helper tests, the auth flow (signup → login → protected `/me` → tampered/missing token → rate limiting on failed attempts only), the settings routes (profile update, password change and the study reset, with per-account isolation and 401s), subject CRUD (401s, ownership 403s, validation 400s, duplicate 409s, 404s), nested courses, sections and lessons (numbering, empty states, ownership, search, filters, pagination), the CBSE catalogue and the study profile (`GET`/`PUT /api/study` clamping, per-account isolation, 401s), the unit videos route (with a stubbed YouTube fetch: the unit header needs no network, chapter searches merge, the second visit is cached, a failure still answers and is not cached, 404/401s) and the merge helpers that keep progress made while saving was paused.
 
 `npm test` and `npm run build` also run on every push and pull request through GitHub Actions ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)).
 
@@ -68,7 +68,6 @@ npm run preview
 - Authentication: bcrypt password hashing and JWT Bearer tokens with server-side `requireAuth` checks; helmet security headers, failed-attempt-only rate limiting on login and signup and `Cache-Control: no-store` on auth responses
 - Frontend session: a small `src/lib/api.js` client, an `AuthProvider` that hydrates from `/api/auth/me`, and react-router-dom routes guarded by `RequireAuth` and `user.role`
 - API: subject CRUD at `/api/subjects` and nested course CRUD at `/api/courses` and `/api/subjects/:subjectId/courses`, all behind `requireAuth`, with owning-teacher-or-developer checks on create, update and delete
-- Student enrolment: `POST`/`DELETE /api/courses/:courseId/enroll` and `GET /api/enrollments/mine`, student-only and backed by a unique `student + course` index
 - Search, filtering and pagination on the subject and course list endpoints, with page metadata (`total`, `page`, `limit`, `totalPages`)
 - Account study: `GET`/`PUT /api/study` keeps the chosen subjects, class picks, activity feed (including the video id of every lesson watched), XP, streak and daily counters on the user record, with every field validated and clamped server-side
 - Unit videos: `GET /api/curriculum/:trackId/:subjectId/units/:unitIndex` (local metadata) and `.../videos` (three YouTube searches merged into at most 12 videos, cached for six hours)
@@ -84,13 +83,13 @@ The separate login portals are a demo convenience. In production, the server det
 
 ## Next steps
 
-1. Replace the sample student scores and activity feed with database-backed lesson progress and submissions, starting from the enrolments that now exist.
+1. Replace the sample student scores and activity feed with database-backed lesson progress and submissions.
 2. Teacher authoring screens for courses, sections and lessons — the APIs already exist.
-3. Move the student's subject interest selection into a `subjectSelections` collection; course enrolment is already server-side.
+3. Move the student's subject interest selection into a `subjectSelections` collection; it already lives on the account through `/api/study`.
 
 ## What I built and what I understood
 
-I separated a student's subject selection from course enrolment. Learning evidence is stored as individual lesson progress and assessment submissions so video completion, quiz scores, assignment reviews and test results can be reported separately. The current React demo simulates these flows with local state; MongoDB and real authentication are later milestones.
+A student's chosen subjects live on the account, separate from their learning evidence. Learning evidence is stored as individual lesson progress and assessment submissions so video completion, quiz scores, assignment reviews and test results can be reported separately. The current React demo simulates these flows with local state; MongoDB and real authentication are later milestones.
 
 ## Day 4 — Authentication + learning intelligence
 - [x] User model with student/teacher/developer roles (student is the safe signup default)
@@ -146,15 +145,6 @@ The authentication API is implemented and covered by an in-memory MongoDB integr
 
 The portal shows whatever MongoDB contains, so an empty database shows empty states. Create a subject from the developer portal (or `POST /api/subjects` with a token) to populate the catalogue.
 - See [Day 7 API and test notes](./README-DAY7.md).
-
-## Day 10 — Course enrolment on the server
-- [x] `Enrollment` model (`student`, `course`, `subject`, `status`) with a unique `student + course` index
-- [x] Student-only `POST`/`DELETE /api/courses/:courseId/enroll` and `GET /api/enrollments/mine`
-- [x] Only published courses can be enrolled in; a duplicate enrolment is `409` and leaving a course you never joined is `404`
-- [x] `GET /api/enrollments/mine` returns the course summary — subject, level, sections, lessons and duration — for each enrolment
-- [x] `My subjects` page in the student portal, with loading, empty and error states, showing chosen subjects and enrolled courses in one place
-- [x] Enrol / Leave control on the course outline screen; enrolment state is read from the server on every visit
-- [x] 5 new integration tests; `npm test` → 48 passing
 
 ## Day 12 — Unit videos, account progress and a sync warning
 - [x] Clicking a unit on the syllabus page opens `/{role}/syllabus/:trackId/:subjectId/unit/:index`; the unit heading is a real button ("Watch videos"), not a nested heading
