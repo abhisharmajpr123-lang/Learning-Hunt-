@@ -65,16 +65,7 @@ Proposed backend schema for MongoDB + Mongoose. The React demo currently uses lo
 - `selectedAt`: Date; `status`: active, paused, removed.
 - Unique compound index: `{ studentId: 1, subjectId: 1 }`.
 
-This is deliberately separate from enrolment: choosing a subject expresses interest; enrolling in a course grants access to that course.
-
-### enrollments
-- `studentId`, `courseId`: ObjectId references.
-- `status`: active, completed, withdrawn.
-- `enrolledAt`, optional `completedAt`: Date.
-- Unique compound index: `{ studentId: 1, courseId: 1 }`.
-
-#### enrollments as implemented (Day 10)
-`server/models/Enrollment.js` uses Mongoose field names `student`, `course` and `subject` instead of `studentId`/`courseId`, plus `status` (`active` | `completed`) and timestamps. The unique `{ student: 1, course: 1 }` index is in place. `subject` is denormalised from the course so a learner's enrolment list can name the subject without a second lookup.
+Choosing a subject expresses interest, and it is the only course selection the app stores: there is no separate enrolment record, so a student reaches a course through the subject they chose rather than by joining it. In the app this selection lives on the user record through `GET`/`PUT /api/study`, which also keeps the class picks, activity feed, XP, streak and daily counters.
 
 ### lessonProgress
 - `studentId`, `lessonId`: ObjectId references.
@@ -104,9 +95,8 @@ This is deliberately separate from enrolment: choosing a subject expresses inter
 ## Relationships
 - Teacher user 1 → many subjects and courses.
 - Subject 1 → many courses and assessments.
-- Course 1 → many lessons and enrollments.
+- Course 1 → many lessons.
 - Student many ↔ many subjects through subjectSelections.
-- Student many ↔ many courses through enrollments.
 - Student 1 → many lessonProgress records and assessmentSubmissions.
 - Assessment 1 → many assessmentSubmissions.
 
@@ -116,7 +106,6 @@ This is deliberately separate from enrolment: choosing a subject expresses inter
 - courses: `{ subjectId: 1, status: 1 }`; `{ instructorId: 1 }`.
 - lessons: `{ courseId: 1, position: 1 }`.
 - subjectSelections: unique `{ studentId: 1, subjectId: 1 }`.
-- enrollments: unique `{ studentId: 1, courseId: 1 }`.
 - lessonProgress: unique `{ studentId: 1, lessonId: 1 }`.
 - assessments: `{ subjectId: 1, type: 1, publishedAt: -1 }`.
 - assessmentSubmissions: `{ assessmentId: 1, studentId: 1 }`.

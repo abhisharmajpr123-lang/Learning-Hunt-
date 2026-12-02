@@ -80,5 +80,4 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:4000/api/subjects   # 
 - No frontend wiring — `src/App.jsx` still renders its local sample catalogue. Day 8 connects signup
   and login screens, and the list/detail screens come on Day 9.
 - No pagination or search on the list endpoint; that is Day 7, together with the second entity.
-- `Course`/`Lesson` and enrolment are still unimplemented, so `DELETE` has no dependent records to
-  guard yet.
+- `Course`/`Lesson` are still unimplemented, so `DELETE` has no dependent records to guard yet.

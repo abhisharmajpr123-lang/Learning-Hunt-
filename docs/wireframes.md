@@ -35,7 +35,7 @@ In production, the server determines the role after authentication. A public use
 └───────────────┴────────────────────────────────────────────────────┘
 ```
 
-Subject selection is separate from course enrolment. Students can select/unselect subjects and browse published subjects.
+Students select and unselect subjects and browse published subjects. The choice is saved on their account and is the only course selection the app stores.
 
 ## 3. Subject / learning activity
 
